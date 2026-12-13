@@ -179,6 +179,9 @@
 </head>
 <body>
 <div class="banner" id="sample" hidden></div>
+<div id="dnav" hidden style="position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:6px 8px;background:var(--paper);border-bottom:1px solid var(--rule);font-size:14px">
+<style>#dnav button,#dnav select{background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:4px 10px;font:inherit}#dnav button:disabled{opacity:.35}#dnav .dl{color:var(--muted)}#dnav .dl b{color:var(--rise)}</style>
+<button id="dprev" title="이전 거래일">◀ 이전</button><select id="dsel" aria-label="날짜 선택"></select><button id="dnext" title="다음 거래일">다음 ▶</button><button id="dhome">최신</button><span class="dl" id="dlbl"></span></div>
 <div class="wrap" id="app"><div class="empty"><p>불러오는 중</p></div></div>
 
 <script>
@@ -891,7 +894,24 @@ document.addEventListener("keydown", e=>{const tr=e.target.closest&&e.target.clo
 window.addEventListener("hashchange", ()=>{ const id=location.hash.slice(1); if(id!==tab) selectTab(id,false); });
 
 if(window.__SAMPLE__){const b=document.getElementById("sample");b.hidden=false;b.textContent=window.__SAMPLE_NOTE__||"샘플 화면입니다. 가격은 난수로 만든 가짜 데이터라 숫자 자체에 의미가 없습니다.";}
-(window.__DATA__ ? Promise.resolve(window.__DATA__) : fetch("data.json",{cache:"no-store"}).then(r=>r.json()))
+/* 지난 날짜 보기(2026-12-14): ?d=YYYYMMDD 면 data/YYYYMMDD.json(배포 때 쌓는 날짜별 사본)을 읽는다. 목록은 data/list.json */
+const QD=new URLSearchParams(location.search).get("d");
+function dateNav(L){
+  L=(L||[]).slice().sort(); if(!L.length) return; const last=L[L.length-1];
+  const cur=(QD&&L.includes(QD))?QD:last, i=L.indexOf(cur);
+  const go=d=>{location.href=location.pathname+(d===last?"":"?d="+d)+location.hash;};
+  const sel=document.getElementById("dsel");
+  sel.innerHTML=L.slice().reverse().map(d=>`<option value="${d}"${d===cur?" selected":""}>${ds(d)}${d===last?" (최신)":""}</option>`).join("");
+  sel.onchange=()=>go(sel.value);
+  const p=document.getElementById("dprev"), n=document.getElementById("dnext");
+  p.disabled=i<=0; n.disabled=i>=L.length-1;
+  p.onclick=()=>{if(i>0)go(L[i-1]);}; n.onclick=()=>{if(i<L.length-1)go(L[i+1]);};
+  document.getElementById("dhome").onclick=()=>go(last);
+  document.getElementById("dlbl").innerHTML=cur===last?"":`<b>지난 날짜</b> 화면 — 그날 장 마감 분석 기준`;
+  document.getElementById("dnav").hidden=false;
+}
+if(!window.__DATA__) fetch("data/list.json",{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(dateNav).catch(()=>{});
+(window.__DATA__ ? Promise.resolve(window.__DATA__) : fetch(QD?`data/${QD}.json`:"data.json",{cache:"no-store"}).then(r=>r.json()))
   .then(d=>{D=d;render();}).catch(()=>{D={empty:true};render();});</script>
 </body>
 </html>
