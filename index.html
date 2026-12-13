@@ -421,17 +421,37 @@ function entrySec(R){
   const eg=B.entry_grid;
   const grid = eg && eg.n_rows>0 ? `<h3 class="h3s">진입 규칙 그리드 <span class="muted">과거 분봉 ${W(eg.n_rows)}건 · 기준 |t|≥${eg.z_star}</span></h3>
     <p class="note">현재 규칙에서 한 값씩만 바꿔 같은 과거 분봉으로 다시 계산했습니다. '후보당 기대수익'은 진입하지 않은 후보를 0으로 둔 평균입니다. 여러 규칙을 비교했기 때문에 기준을 |t|≥${eg.z_star}로 올렸습니다.</p>${gridTable(eg.rules)}` : "";
-  return sec(`B 과거 백테스트 <span class="muted h2s">키움 5분봉 소급 · 수동 실행(${esc(B.generated||"")})</span>${ageTag(B.asof||B.window.end)}`,
+  return sec(`B 과거 백테스트 <span class="muted h2s">키움 5분봉 소급 · ${B.source==="_CacheOnly"?"미니PC 매일":"수동 실행"}(${esc(B.generated||"")})</span>${ageTag(B.asof||B.window.end)}`,
     tbl + `<p class="note" style="margin-top:12px">B−A는 B가 진입한 종목만 같은 종목의 A와 짝지어 뺀 값입니다. 후보당 B−A는 B가 진입하지 않은 후보를 0(현금)으로, A는 모든 후보를 매수한 것으로 보고 비교합니다. 청산 사유: ${ex}.</p>
-    <p class="note">이 결과는 키움이 연결된 PC에서만 갱신되고, 매일 자동 실행(공개 데이터)은 이 표를 지우지 않고 그대로 보여줍니다. 실운영 전방 기록(가상매매 성적)과는 섞지 않습니다. 과거 고가·저가·거래량에는 애프터마켓 체결이 섞였을 수 있습니다.</p>${grid}`,
-    `연구실 '현재 설정' 후보(선정일 ${ds(w.start)}~${ds(w.end)}, ${w.days}일)의 다음 거래일 5분봉을 키움에서 소급해 받아 새 방식(B)을 계산하고, 같은 종목의 기존 방식(A, 시가→종가)과 짝지어 비교했습니다. 표본 밖은 ${ds(w.oos_start)}부터입니다. 규칙은 갭 ${a.gap[0]}~${a.gap[1]}%, 익절 ${a.tp}%, 09:${String(5*a.deadline_bars).padStart(2,"0")}까지 진입, 거래비용 ${a.cost}%·슬리피지 ${a.slip}% 반영입니다. 후보 ${W(B.candidates)}건 중 ${W(B.compared)}건을 비교했고, 분봉을 받지 못한 ${W(B.no_bars)}건은 뺐습니다.`);
+    <p class="note">분봉은 키움에서만 받을 수 있어 서버가 받아 두고, 계산은 미니PC가 합니다(받아 둔 분봉만 사용). 매일 자동 실행(공개 데이터)은 이 표를 지우지 않고 그대로 보여줍니다. 실운영 전방 기록(가상매매 성적)과는 섞지 않습니다. 과거 고가·저가·거래량에는 애프터마켓 체결이 섞였을 수 있습니다.</p>${grid}`,
+    `연구실 '현재 설정' 후보(선정일 ${ds(w.start)}~${ds(w.end)}, ${w.days}일)의 다음 거래일 5분봉을 키움에서 소급해 받아 새 방식(B)을 계산하고, 같은 종목의 기존 방식(A, 시가→종가)과 짝지어 비교했습니다. 표본 밖은 ${ds(w.oos_start)}부터입니다. 규칙은 갭 ${a.gap[0]}~${a.gap[1]}%, 익절 ${a.tp}%, 09:${String(5*a.deadline_bars).padStart(2,"0")}까지 진입, 거래비용 ${a.cost}%·슬리피지 ${a.slip}% 반영입니다. 후보 ${W(B.candidates)}건 중 ${W(B.compared)}건을 비교했고, 분봉을 받지 못한 ${W(B.no_bars)}건은 뺐습니다.${B.bars_waiting?` 그중 ${W(B.bars_waiting)}건은 아직 서버가 분봉을 받아 오지 않은 '분봉 대기'입니다.`:""}`);
+}
+function cbLongSec(){
+  const L=D.closebet_long; if(!L||!L.rules) return "";
+  const w=L.window||{}, rw=L.recent_window||{}, order=["B","A","D","B_lim"].filter(k=>L.rules[k]);
+  const years=[...new Set(order.flatMap(k=>(L.rules[k].yearly||[]).map(y=>y.year)))].sort();
+  const yv=(k,y)=>{const r=(L.rules[k].yearly||[]).find(x=>x.year===y); return r?r.mean:null;};
+  const nm={B:"종가_B (주력)",A:"A (비교)",D:"D 대덕전자형 (비교)",B_lim:"B_lim (상한가 포함·참고)"};
+  const tbl = rtable([
+    {h:"규칙", l:true, v:k=>nm[k]||esc(k)},
+    {h:"거래", v:k=>W(L.rules[k].trades)},
+    {h:"6년 평균 (t)", v:k=>`${P(L.rules[k].top.all.mean)} <span class="muted">(${T(L.rules[k].top.all.t)})</span>`, c:k=>cls(L.rules[k].top.all.mean)},
+    {h:"승률", v:k=>nz(L.rules[k].top.all.win)?"—":L.rules[k].top.all.win+"%"},
+    {h:"표본 밖", v:k=>P(L.rules[k].top.oos.mean), c:k=>cls(L.rules[k].top.oos.mean)},
+    {h:"최근 240일", v:k=>P(L.rules[k].recent_top&&L.rules[k].recent_top.all.mean), c:k=>cls(L.rules[k].recent_top&&L.rules[k].recent_top.all.mean)},
+    ...years.map(y=>({h:"'"+y.slice(2), core:false, v:k=>P(yv(k,y)), c:k=>cls(yv(k,y))})),
+  ], order, {rowCls:k=>k==="B"?"rowchamp":""});
+  return sec(`종가배팅 장기 검증 <span class="muted h2s">2021~ 약 6년 · 미니PC 매일(${esc(L.generated||"")})</span>${ageTag(L.asof)}`,
+    tbl + `<p class="note" style="margin-top:12px">값은 규칙별 상위 ${esc(String((L.assumptions||{}).top_n||""))}종목 바스켓의 하루 평균 수익(다음 날 시가 청산, 비용 ${esc(String((L.assumptions||{}).cost||""))}%·슬리피지 ${esc(String((L.assumptions||{}).slip||""))}% 반영)입니다. '최근 240일'은 종가배팅 탭의 백테스트와 같은 구간입니다. 규칙은 config.yaml 그대로이며, 이 결과로 규칙을 바꾸지 않고 제안만 합니다.</p>
+    <p class="note">한계: ${(L.limits||[]).map(esc).join(" · ")}</p>`,
+    `운영과 같은 계산(closebet.py)을 ${ds(w.start||"00000000")}~${ds(w.end||"00000000")} ${W(w.days)}일에 적용했습니다(표본 밖 ${ds(w.oos_start||"00000000")}~). 2024-10-25 이전은 서버에서 한 번 받은 장기 일봉, 이후는 운영 원본입니다.`);
 }
 function labTab(){
   const R=D.research;
   let h = sec("선별 효과 판정", D.verdict ? verdictBlock() : emptyCard("아직 평가된 거래가 없습니다.","후보와 대조군의 가상매매 결과가 쌓이면 여기서 조건식이 종목을 잘 고르는지 판정합니다."));
   if(R && R.error) h += sec("조건식 연구실", emptyCard(esc(R.error)));
   else if(R) h += variantsSec(R) + proposalSec(R) + regimeSec(R);
-  h += bBacktestSec() + bBeforeAfterSec() + entrySec(R && !R.error ? R : null) + cbResearchSec() + casesSec()
+  h += bBacktestSec() + bBeforeAfterSec() + entrySec(R && !R.error ? R : null) + cbResearchSec() + cbLongSec() + casesSec()
      + (typeof discoverySec==="function" ? discoverySec() : "") + condTab();
   return h;
 }
