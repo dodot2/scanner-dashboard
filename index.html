@@ -933,9 +933,9 @@ function extTab(){
 }
 
 /* ───── 가설 검증(조건식 재설계) ───── */
-const ST_CLS={retired:"no",passed:"ok",final:"ok",testing:"ok",ready:"go",live:"go",failed:"no",hold:"wait",data_wait:"wait",live_warn:"wait"};
-const ST_ORDER=["live","live_warn","retired","ready","testing","final","passed","checking","hold","data_wait","registered","failed"];
-const ST_DESC={registered:"규칙만 적어 둠(결과 보기 전 해시 고정). 계산 코드 작성 전",data_wait:"필요한 데이터를 아직 못 모음",checking:"관문 계산 중",
+const ST_CLS={promising:"wait",retired:"no",passed:"ok",final:"ok",testing:"ok",ready:"go",live:"go",failed:"no",hold:"wait",data_wait:"wait",live_warn:"wait"};
+const ST_ORDER=["live","live_warn","retired","ready","testing","final","passed","promising","checking","hold","data_wait","registered","failed"];
+const ST_DESC={promising:"신뢰도(V5 t≥3)만 모자라고 나머지 관문은 통과. 실전·봉인 시험 대상 아님 — 데이터가 쌓이면 다시 봄",registered:"규칙만 적어 둠(결과 보기 전 해시 고정). 계산 코드 작성 전",data_wait:"필요한 데이터를 아직 못 모음",checking:"관문 계산 중",
   failed:"관문 하나라도 못 넘음 — 다시 꺼내지 않음",hold:"거래 수가 모자라 판정 불가",passed:"관문 V1~V7 통과 → 봉인 구간 시험 대기",
   final:"봉인 구간을 한 번 열어 채점 중",testing:"실시간 가상 매매 기간(20거래일·거래 10건↑)",ready:"테스트 통과 — 실전으로 쓸지 결정할 차례",
   live:"실전 사용 중(주문은 직접)",live_warn:"실전 성적이 기대 범위 아래 — 재검토 필요",retired:"사용자가 실전 사용을 멈춤(기록은 남김)"};
@@ -1153,7 +1153,7 @@ function hypTab(){
       "검증을 통과해 실시간 가상 매매로 시험 중인 모델입니다. 돈은 들어가지 않습니다.");
   const rows=[...B.hyps].filter(x=>!TRACK.includes(x.status)&&!isDanta(x)).sort((a,b)=>(a.family==="R")-(b.family==="R")||ST_ORDER.indexOf(a.status)-ST_ORDER.indexOf(b.status)||a.id.localeCompare(b.id));
   const tbl=hypTable(B,rows);
-  const legend=`<div class="card flow">${["registered","data_wait","checking","failed","hold","passed","final","testing","ready","live","live_warn","retired"].map(k=>`<span class="st ${ST_CLS[k]||""}">${esc(L[k]||k)}</span> ${esc(ST_DESC[k])}`).join("<br>")}
+  const legend=`<div class="card flow">${["registered","data_wait","checking","failed","hold","promising","passed","final","testing","ready","live","live_warn","retired"].map(k=>`<span class="st ${ST_CLS[k]||""}">${esc(L[k]||k)}</span> ${esc(ST_DESC[k])}`).join("<br>")}
     <p class="note" style="margin-top:10px">흐름: 등록 → 검증중 → ✅ 검증 통과 → 🔒 봉인 구간 1회 시험 → 🧪 테스트(실시간 가상 20거래일) → 🏁 실전 대기 → <b>사용자가 결정하면</b> 🟢 실전. 어느 단계든 기준에 못 미치면 ❌ 실패로 끝납니다.</p></div>`;
   const RG=B.regime_gates||{};
   const gl=`<div class="card flow">${G.map(k=>`<b>${esc(k.id)} ${esc(k.name)}</b> — ${esc(k.desc)}${RG[k.id]?`<br><span class="muted">　국면형: ${esc(RG[k.id])}</span>`:""}`).join("<br>")}
