@@ -152,7 +152,10 @@ td.up,td.down{font-weight:600}
   .mkz{border-top:1px solid var(--rule);padding-top:10px}
   .mkl{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.02em;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}
   .mkw{font-size:15px;font-weight:700}.mkw .wxi{font-size:20px;margin-right:6px;vertical-align:-2px}
-  .mkd{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
+  /* 날씨 배지(사용자 선택 2026-12-14: 오후 버전의 알약 모양) */
+  .mk .wxb{display:inline-flex;align-items:center;gap:4px;padding:3px 11px 3px 8px;border-radius:999px;background:var(--paper);border:1px solid var(--rule);color:var(--ink);font-size:14px;font-weight:650;line-height:1.3}
+  .mk .wxb .wxi{font-size:16px;margin:0}
+  .mkd{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.45}
   .mkt{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;font-size:13px}
   .mkb{margin-top:auto}.mkt b{font-size:14px}.mkt .near{color:#C77700}
   .mks.hl{display:flex;flex-wrap:wrap;column-gap:8px}.mks.hl span{white-space:nowrap}
@@ -1005,7 +1008,7 @@ function liveIdxHTML(){
       if(x.line){ const gap=(x.line/x.cur-1)*100;
         line=`<div class="mkz mkb"><div class="mkl"><span>투매선까지</span></div><div class="mkt"><span>${f2(x.line)}</span><b class="${gap>-3?"near":""}">${gap.toFixed(1)}%</b></div></div>`; } }
     const wx=w?`<div class="mkz"><div class="mkl"><span>날씨</span><span>${md(w.date)} 마감 기준</span></div>
-        <div class="mkw"><span class="wxi">${esc(w.icon)}</span>${esc(w.name)}</div><div class="mkd">${esc(desc[w.code]||"")}</div></div>`:"";
+        <span class="wxb"><span class="wxi">${esc(w.icon)}</span>${esc(w.name)}</span><div class="mkd">${esc(desc[w.code]||"")}</div></div>`:"";
     return `<div class="mk"><div class="mkh"><span class="mkn">${nm}</span>${badge}</div><div>${idx}</div>${wx}${line}</div>`;
   };
   // 미국(야후, 서버 3분마다) — 다우·나스닥은 우리 장중엔 지난밤 마감 값, 나스닥 선물은 우리 장중에도 움직임(약 10분 늦음)
