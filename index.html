@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>조건식 검증</title>
+<!-- 글꼴: Pretendard 하나로 통일(2026-12-14, 소부장 보드와 같은 웹 글꼴). 숫자는 tabular-nums -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
   :root{
-    --paper:#F5F6F7; --card:#FFFFFF; --ink:#15181C; --muted:#6B7580; --rule:#E1E5E9;
+    --paper:#ECEFF3; --card:#FFFFFF; --ink:#15181C; --muted:#5C6671; --rule:#DCE1E7;
     --rise:#D22B36; --fall:#1B5BC8; --flat:#8B949E; --warn-bg:#FFF3D1; --warn-ink:#5A4300; --warn-rule:#E8CF86;
     box-sizing:border-box;
     padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
@@ -23,9 +26,10 @@
     --rise:#F2555F; --fall:#5E94EF; --flat:#78818B; --warn-bg:#2C2610; --warn-ink:#E6CE88; --warn-rule:#4A3F1A;
   }
   *,*::before,*::after{box-sizing:inherit}
+  button,select,input,textarea,svg text{font-family:inherit}
   html{scroll-padding-top:env(safe-area-inset-top,0px)}
   body{margin:0;background:var(--paper);color:var(--ink);
-    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,-apple-system,sans-serif;
+    font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
     font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
   .wrap{max-width:980px;margin:0 auto;padding:30px 20px 90px}
   h1{font-size:19px;font-weight:650;margin:0 0 4px;letter-spacing:-.01em}
