@@ -954,7 +954,7 @@ function scenMap(B){
     <p class="note">⚠ 이 표에서 좋아 보이는 칸을 골라 새 가설을 만들면 '결과를 보고 찾은 것'이 됩니다. 그런 가설은 V9(안 본 구간 2008~2020 확인)를 반드시 통과해야 합니다.</p></div>`);
 }
 /* ───── 실시간 지수(2026-12-14) — 서버가 장중 1분마다 키움 ka20001로 코스피·코스닥을 받아 공개 저장소 dodot2/live-index에 올린다.
-   화면은 장중 30초마다 그 파일을 다시 읽는다(키 없음·공개 값만). 투매선 = 오늘 종가가 이 아래면 폭락·투매(R8 G2·Gz) */
+   화면은 장중 1분마다 그 파일을 다시 읽는다(키 없음·공개 값만). 투매선 = 오늘 종가가 이 아래면 폭락·투매(R8 G2·Gz) */
 const LIVE_URL="https://raw.githubusercontent.com/dodot2/live-index/main/index.json";
 let LIVE=null, LIVE_ERR=false, LIVE_ON=false;
 function kstNow(){ const d=new Date(Date.now()+9*3600e3); return {wd:d.getUTCDay(), hm:d.getUTCHours()*100+d.getUTCMinutes(), ymd:d.toISOString().slice(0,10).replace(/-/g,"")}; }
@@ -993,12 +993,32 @@ function liveIdxHTML(){
   return `<div class="mkrow">${tile("KOSPI")}${tile("KOSDAQ")}</div>
     <div class="mkl us"><span>미국</span><span>야후 금융 · 서버 3분마다</span></div><div class="mkrow3">${us}</div>`;
 }
+/* 읽는 창구(2026-12-14 수정): raw 주소는 GitHub CDN이 5분간 예전 값을 돌려줘서, GitHub API(캐시 60초)로 먼저 읽는다.
+   API는 같은 회선에서 시간당 60번까지라(바뀌지 않은 응답 304는 안 셈) 남은 횟수가 3 이하이거나 막히면 초기화 시각까지 raw로 읽는다. */
+const LIVE_API="https://api.github.com/repos/dodot2/live-index/contents/index.json";
+let API_OFF_UNTIL=0, LIVE_SRC="";
+async function fetchLive(){
+  if(Date.now()>=API_OFF_UNTIL){
+    try{
+      const r=await fetch(LIVE_API,{cache:"no-cache"});
+      const rem=Number(r.headers.get("x-ratelimit-remaining")), rs=Number(r.headers.get("x-ratelimit-reset"));
+      if(r.ok){
+        if(rs&&rem<=3) API_OFF_UNTIL=rs*1000;
+        const j=await r.json(), bin=atob(String(j.content||"").replace(/\s/g,""));
+        LIVE_SRC="api"; return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))));
+      }
+      API_OFF_UNTIL=(r.status===403||r.status===429)&&rs?rs*1000:Date.now()+600e3;
+    }catch(e){ API_OFF_UNTIL=Date.now()+600e3; }
+  }
+  const r=await fetch(LIVE_URL+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status);
+  LIVE_SRC="raw"; return r.json();
+}
 async function pollLive(){
-  try{ const r=await fetch(LIVE_URL+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status); LIVE=await r.json(); LIVE_ERR=false; }
+  try{ LIVE=await fetchLive(); LIVE_ERR=false; }
   catch(e){ LIVE_ERR=true; }
   const el=document.getElementById("liveidx"); if(el) el.innerHTML=liveIdxHTML();
 }
-function startLive(){ if(LIVE_ON) return; LIVE_ON=true; pollLive(); setInterval(()=>{ if(!document.hidden&&marketOpen()) pollLive(); },30000);
+function startLive(){ if(LIVE_ON) return; LIVE_ON=true; pollLive(); setInterval(()=>{ if(!document.hidden&&marketOpen()) pollLive(); },60000);
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden) pollLive(); }); }
 function sumTab(){
   const B=D.lab_board||{}, Wt=B.watch||[], AL=(B.alerts&&B.alerts.items)||[], hy=B.hyps||[];
@@ -1017,7 +1037,7 @@ function sumTab(){
   const defs=order.map(c=>`<tr><td class="l">${esc(B.weather.icon[c])} <b>${esc(B.weather.name[c])}</b></td><td class="l">${esc(B.weather.desc[c])}</td></tr>`).join("");
   const weather=sec(`오늘 시장 날씨`, `<div><div id="liveidx">${liveIdxHTML()}</div>
     <div class="mkfoot"><p class="note" style="margin:0">${models.length?`이 날씨에 맞는 모델: <b>${models.filter(fit).map(x=>esc(x.id)).join(", ")||"없음"}</b>`:"검증을 통과한 모델이 아직 없어, 날씨에 맞춰 쓸 공식이 없습니다."}</p>
-    <details><summary class="note">읽는 법 · 날씨 6개 정의</summary><p class="note">지수 = 키움 값을 서버가 장중 1분마다 받아 올림(화면은 30초마다 다시 읽음). 미국 = 야후 금융 값을 서버가 3분마다 받음 — 다우·나스닥은 우리 장중엔 지난밤 마감, 나스닥 선물은 우리 장중에도 움직임(약 10분 늦음). 키움 미국주식 API로 옮길 예정. 날씨 = 전날 지수 마감으로 정한 시장 국면 — 가설의 '언제 들어가나'가 이걸로 정해집니다. 투매선 = 오늘 종가가 이 아래면 폭락·투매일(3% 안으로 다가오면 주황).</p>
+    <details><summary class="note">읽는 법 · 날씨 6개 정의</summary><p class="note">지수 = 키움 값을 서버가 장중 1분마다 받아 올림(화면은 1분마다 다시 읽음 · 보통 1~2분 늦음, 같은 회선에서 여러 화면을 띄워 GitHub 읽기 한도에 걸리면 최대 5분). 미국 = 야후 금융 값을 서버가 3분마다 받음 — 다우·나스닥은 우리 장중엔 지난밤 마감, 나스닥 선물은 우리 장중에도 움직임(약 10분 늦음). 키움 미국주식 API로 옮길 예정. 날씨 = 전날 지수 마감으로 정한 시장 국면 — 가설의 '언제 들어가나'가 이걸로 정해집니다. 투매선 = 오늘 종가가 이 아래면 폭락·투매일(3% 안으로 다가오면 주황).</p>
     <table class="tbl"><tbody>${defs}</tbody></table></details></div></div>`);
   // 오늘 신호
   const picks=Wt.filter(w=>w.new);
