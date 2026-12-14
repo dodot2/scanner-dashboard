@@ -26,6 +26,7 @@
     --rise:#F2555F; --fall:#5E94EF; --flat:#78818B; --warn-bg:#2C2610; --warn-ink:#E6CE88; --warn-rule:#4A3F1A;
   }
   *,*::before,*::after{box-sizing:inherit}
+  .emo{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif;font-weight:400;font-style:normal}
   button,select,input,textarea,svg text{font-family:inherit}
   html{scroll-padding-top:env(safe-area-inset-top,0px)}
   body{margin:0;background:var(--paper);color:var(--ink);
@@ -264,6 +265,8 @@ td.up,td.down{font-weight:600}
 <div class="wrap" id="app"><div class="empty"><p>불러오는 중</p></div></div>
 
 <script>
+/* 날씨 아이콘은 컬러 이모지로(2026-12-14): 이모지 글꼴 지정 + 이모지 표시 선택자(U+FE0F) */
+const emo = x => `<span class="emo">${esc(x)}\uFE0F</span>`;
 const nz = v => v===null||v===undefined||v===""||(typeof v==="number"&&!isFinite(v));
 const W = n => nz(n) ? "—" : Math.round(Number(n)).toLocaleString("ko-KR");
 const P = (n,d=2) => nz(n) ? "—" : (n>0?"+":n<0?"−":"") + Math.abs(Number(n)).toFixed(d) + "%";
@@ -963,8 +966,8 @@ function wwe(x){
 function weatherSec(B){
   const W_=B.weather; if(!W_) return "";
   const t=W_.today||{}, sh=W_.share||{};
-  const now=["KOSPI","KOSDAQ"].map(m=>t[m]?`<div class="wx"><span class="wxi">${esc(t[m].icon)}</span><b>${m==="KOSPI"?"코스피":"코스닥"}</b> ${esc(t[m].name)}<span class="muted"> · ${ds(t[m].date)} 마감 기준</span></div>`:"").join("");
-  const defs=(W_.order||[]).map(k=>`<tr><td class="l">${esc(W_.icon[k])} <b>${esc(W_.name[k])}</b></td><td class="l">${esc(W_.desc[k])}</td><td>${sh.KOSPI?esc(sh.KOSPI[k])+"%":"—"}</td><td>${sh.KOSDAQ?esc(sh.KOSDAQ[k])+"%":"—"}</td></tr>`).join("");
+  const now=["KOSPI","KOSDAQ"].map(m=>t[m]?`<div class="wx"><span class="wxi">${emo(t[m].icon)}</span><b>${m==="KOSPI"?"코스피":"코스닥"}</b> ${esc(t[m].name)}<span class="muted"> · ${ds(t[m].date)} 마감 기준</span></div>`:"").join("");
+  const defs=(W_.order||[]).map(k=>`<tr><td class="l">${emo(W_.icon[k])} <b>${esc(W_.name[k])}</b></td><td class="l">${esc(W_.desc[k])}</td><td>${sh.KOSPI?esc(sh.KOSPI[k])+"%":"—"}</td><td>${sh.KOSDAQ?esc(sh.KOSDAQ[k])+"%":"—"}</td></tr>`).join("");
   return sec("오늘 시장 날씨", `<div class="card"><div class="wxrow">${now}</div>
     <p class="note" style="margin:8px 0 0">'언제 들어가나'는 이 날씨로 정합니다. 날씨별 공식은 그 날씨인 날에만 신호를 냅니다.</p>
     <details style="margin-top:8px"><summary>날씨 6개 정의 · 과거 비율(${ds(B.data_start||"20210104")}~2025.6)</summary>
@@ -976,7 +979,7 @@ function scenMap(B){
   if(!rows.length) return "";
   const cell=c=>{ if(!c) return `<td class="muted">—</td>`; const v=c.excess; const k=v==null?"":v>=1?"up":v<=-1?"down":"";
     return `<td class="${k}" title="평균 ${c.mean}% · 거래 ${c.n}건 · ${c.days}일 · t ${c.t}">${v==null?"—":(v>0?"+":"")+v.toFixed(1)}<br><span class="muted" style="font-size:10.5px;font-weight:400">${W(c.n)}건</span></td>`; };
-  return sec("날씨별 성적 — 언제 통하나", `<div class="card" style="overflow-x:auto"><table class="smap"><thead><tr><th class="l">가설</th>${O.map(k=>`<th>${esc(W_.icon[k])}<br>${esc(W_.name[k])}</th>`).join("")}</tr></thead><tbody>
+  return sec("날씨별 성적 — 언제 통하나", `<div class="card" style="overflow-x:auto"><table class="smap"><thead><tr><th class="l">가설</th>${O.map(k=>`<th>${emo(W_.icon[k])}<br>${esc(W_.name[k])}</th>`).join("")}</tr></thead><tbody>
     ${rows.map(x=>`<tr><td class="l" title="${esc(x.name)}"><b>${esc(x.id)}</b><span class="smn"> ${esc(x.name)}</span></td>${O.map(k=>cell(x.result.scen[k])).join("")}</tr>`).join("")}</tbody></table>
     <p class="note" style="margin-top:8px">숫자 = 그 날씨에 들어간 거래의 무작위 대비 초과수익(%p), 작은 숫자 = 거래 수. +1%p 이상 빨강(좋음) · −1%p 이하 파랑(나쁨). 개발+검증 구간만(봉인 구간 제외). 칸에 마우스를 올리면 평균 수익·t값.</p>
     <p class="note">⚠ 이 표에서 좋아 보이는 칸을 골라 새 가설을 만들면 '결과를 보고 찾은 것'이 됩니다. 그런 가설은 V9(안 본 구간 2008~2020 확인)를 반드시 통과해야 합니다.</p></div>`);
@@ -1010,7 +1013,7 @@ function liveIdxHTML(){
       if(x.line){ const gap=(x.line/x.cur-1)*100;
         line=`<div class="mkz mkb"><div class="mkl"><span>투매선까지</span></div><div class="mkt"><span>${f2(x.line)}</span><b class="${gap>-3?"near":""}">${gap.toFixed(1)}%</b></div></div>`; } }
     const wx=w?`<div class="mkz"><div class="mkl"><span>날씨</span><span>${md(w.date)} 마감 기준</span></div>
-        <div class="wxbig"><span class="wxi">${esc(w.icon)}</span><b>${esc(w.name)}</b></div><div class="mkd">${esc(desc[w.code]||"")}</div></div>`:"";
+        <div class="wxbig"><span class="wxi">${emo(w.icon)}</span><b>${esc(w.name)}</b></div><div class="mkd">${esc(desc[w.code]||"")}</div></div>`:"";
     return `<div class="mk"><div class="mkh"><span class="mkn">${nm}</span>${badge}</div><div>${idx}</div>${wx}${line}</div>`;
   };
   // 미국(야후, 서버 3분마다) — 다우·나스닥은 우리 장중엔 지난밤 마감 값, 나스닥 선물은 우리 장중에도 움직임(약 10분 늦음)
@@ -1068,7 +1071,7 @@ function sumTab(){
   const models=hy.filter(x=>["testing","ready","live","live_warn"].includes(x.status));
   const fit=x=>{const w=(x.result&&x.result.spec)||x.spec||{}; return w.when?w.when.some(c=>t.KOSPI&&t.KOSPI.code===c||t.KOSDAQ&&t.KOSDAQ.code===c):true;};
   const order=(B.weather&&B.weather.order)||[];
-  const defs=order.map(c=>`<tr><td class="l">${esc(B.weather.icon[c])} <b>${esc(B.weather.name[c])}</b></td><td class="l">${esc(B.weather.desc[c])}</td></tr>`).join("");
+  const defs=order.map(c=>`<tr><td class="l">${emo(B.weather.icon[c])} <b>${esc(B.weather.name[c])}</b></td><td class="l">${esc(B.weather.desc[c])}</td></tr>`).join("");
   const weather=sec(`오늘 시장 날씨`, `<div><div id="liveidx">${liveIdxHTML()}</div>
     <div class="mkfoot"><p class="note" style="margin:0">${models.length?`이 날씨에 맞는 모델: <b>${models.filter(fit).map(x=>esc(x.id)).join(", ")||"없음"}</b>`:"검증을 통과한 모델이 아직 없어, 날씨에 맞춰 쓸 공식이 없습니다."}</p>
     <details><summary class="note">읽는 법 · 날씨 6개 정의</summary><p class="note">지수 = 키움 값을 서버가 장중 1분마다 받아 올림(화면은 1분마다 다시 읽음 · 보통 1~2분 늦음, 같은 회선에서 여러 화면을 띄워 GitHub 읽기 한도에 걸리면 최대 5분). 미국 = 야후 금융 값을 서버가 3분마다 받음 — 다우·나스닥은 우리 장중엔 지난밤 마감, 나스닥 선물은 우리 장중에도 움직임(약 10분 늦음). 키움 미국주식 API로 옮길 예정. 날씨 = 전날 지수 마감으로 정한 시장 국면 — 가설의 '언제 들어가나'가 이걸로 정해집니다. 투매선 = 오늘 종가가 이 아래면 폭락·투매일(3% 안으로 다가오면 주황).</p>
