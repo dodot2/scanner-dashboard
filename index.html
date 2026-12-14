@@ -92,6 +92,17 @@
   .empty{text-align:center;padding:56px 20px;color:var(--muted)}.empty p{margin:0 0 6px}
   .age{font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
   .age.stale{color:var(--warn-ink);background:var(--warn-bg);border:1px solid var(--warn-rule);border-radius:999px;padding:1px 8px}
+  .st{display:inline-block;white-space:nowrap;font-size:12.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--rule);background:var(--card)}
+  .st.ok{border-color:#2DA44E;color:#1A7F37;background:color-mix(in srgb,#2DA44E 10%,transparent)}
+  .st.wait{border-color:var(--warn-rule);color:var(--warn-ink);background:var(--warn-bg)}
+  .st.no{color:var(--muted);background:color-mix(in srgb,var(--rule) 40%,transparent)}
+  .st.go{border-color:#2DA44E;color:#fff;background:#2DA44E}
+  .gd{font-family:inherit;letter-spacing:2px;white-space:nowrap}.gd .p{color:#1A7F37}.gd .f{color:var(--rise)}.gd .n{color:var(--flat)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}.chips .st{font-size:13.5px;padding:5px 12px}
+  .ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .ms div{border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:12.5px}
+  .ms div b{display:block;font-size:13.5px}.ms .now{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}.ms .done{opacity:.55}
+  .flow{font-size:13px;line-height:1.9}
   .bdg{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;border:1px solid var(--rule);color:var(--muted)}
   .bdg.go{background:var(--ink);color:var(--paper);border-color:var(--ink)}
   .bdg.no{text-decoration:line-through}
@@ -197,7 +208,7 @@ const PP = n => nz(n) ? "—" : (n>0?"+":n<0?"−":"") + Math.abs(Number(n)).toF
 const PP3 = n => nz(n) ? "—" : (n>0?"+":n<0?"−":"") + Math.abs(Number(n)).toFixed(3);
 const T = v => nz(v) ? "—" : v;
 const NAME = {a:"기존 방식", b:"새 방식", c:"5일 홀딩"};
-const TABS = [["today","오늘"],["closebet","종가배팅"],["swing","스윙"],["ext","외부 추천","외부"],["perf","성적"],["lab","연구실"],["log","기록"]];
+const TABS = [["today","오늘"],["closebet","종가배팅"],["swing","스윙"],["ext","외부 추천","외부"],["perf","성적"],["hyp","가설 검증","검증"],["lab","연구실"],["log","기록"]];
 const LABEL={gapfail:"갭상 후 밀림 제한",basic:"기본 자격",trend252:"52주 고점 근접",trend20:"20일 고점 근접",volume:"거래량 급증",bullish:"양봉",tail:"윗꼬리 짧음",change:"등락률 범위"};
 const yamlOf = set => { const g={}; Object.entries(set).forEach(([k,v])=>{const [a,b]=k.split("."); (g[a]=g[a]||[]).push(`  ${b}: ${v}`);}); return Object.entries(g).map(([a,l])=>`${a}:\n${l.join("\n")}`).join("\n"); };
 const fmtV = v => (typeof v==="number" && Math.abs(v)>=1e8) ? (v/1e8).toLocaleString("ko-KR")+"억" : v;
@@ -849,6 +860,61 @@ function extTab(){
   if(E.length) h+=`<p class="note">계산 실패: ${E.map(r=>`${esc(r.name)}(${esc(r.error)})`).join(", ")}</p>`;
   return h;
 }
+
+/* ───── 가설 검증(조건식 재설계) ───── */
+const ST_CLS={passed:"ok",final:"ok",testing:"ok",ready:"go",live:"go",failed:"no",hold:"wait",data_wait:"wait",live_warn:"wait"};
+const ST_ORDER=["live","live_warn","ready","testing","final","passed","checking","hold","data_wait","registered","failed"];
+const ST_DESC={registered:"규칙만 적어 둠(결과 보기 전 해시 고정). 계산 코드 작성 전",data_wait:"필요한 데이터를 아직 못 모음",checking:"관문 계산 중",
+  failed:"관문 하나라도 못 넘음 — 다시 꺼내지 않음",hold:"거래 수가 모자라 판정 불가",passed:"관문 V1~V7 통과 → 봉인 구간 시험 대기",
+  final:"봉인 구간을 한 번 열어 채점 중",testing:"실시간 가상 매매 기간(20거래일·거래 10건↑)",ready:"테스트 통과 — 실전으로 쓸지 결정할 차례",
+  live:"실전 사용 중(주문은 직접)",live_warn:"실전 성적이 기대 범위 아래 — 재검토 필요"};
+function stBadge(x,L){ return `<span class="st ${ST_CLS[x.status]||""}">${esc(L[x.status]||x.status)}</span>`; }
+function gateDots(x,G){
+  const g=(x.result&&x.result.gates)||{};
+  return `<span class="gd" aria-label="관문">${G.map(k=>{ if(k.id==="V1") return `<span class="p" title="V1 사전 등록">●</span>`;
+    const v=g[k.id]; return v?`<span class="${v.pass?"p":"f"}" title="${esc(k.id+" "+k.name+": "+v.why)}">${v.pass?"●":"✕"}</span>`:`<span class="n" title="${esc(k.id+" "+k.name+": 아직")}">○</span>`;}).join("")}</span>`;
+}
+function hypTab(){
+  const B=D.lab_board;
+  if(!B||!B.hyps) return sec("가설 검증", emptyCard("아직 시험장 결과가 없습니다.","미니PC에서 src/lab/run.py가 처음 돌면 여기에 가설별 상태가 나옵니다."));
+  const L=B.labels||{}, G=B.gates||[], today=new Date().toISOString().slice(0,10).replace(/-/g,"");
+  const ms=`<div class="ms">${(B.milestones||[]).map(m=>{const st=today>m.end?"done":today>=m.start?"now":"";
+    return `<div class="${st}"><b>${esc(m.id)} ${esc(m.name)}</b>${md(m.start)}~${md(m.end)}${st==="now"?" · 진행 중":st==="done"?" · 끝":""}</div>`;}).join("")}</div>
+    <p class="note" style="margin-top:10px">완성 기한 <b>2027-03-31</b> — 🏁 실전 대기 가설이 1개 이상이거나, '우위 없음'으로 공식 결론. 통과한 가설은 기다리지 않고 바로 다음 단계로 갑니다.</p>`;
+  const cnt=B.counts||{};
+  const chips=`<div class="chips">${ST_ORDER.filter(k=>cnt[k]).map(k=>`<span class="st ${ST_CLS[k]||""}">${esc(L[k]||k)} ${cnt[k]}</span>`).join("")}</div>`;
+  const rows=[...B.hyps].sort((a,b)=>(a.family==="R")-(b.family==="R")||ST_ORDER.indexOf(a.status)-ST_ORDER.indexOf(b.status)||a.id.localeCompare(b.id));
+  const R=x=>x.result||{}, num=(x,k)=>R(x)[k]&&R(x)[k].mean;
+  const why=x=>{ const g=R(x).gates; if(x.status==="data_wait") return `데이터 대기: ${(x.missing||[]).join(", ")}`;
+    if(x.status==="hold") return `표본 부족 (개발 ${W(R(x).trades&&R(x).trades.dev)}건 · 검증 ${W(R(x).trades&&R(x).trades.val)}건)`;
+    if(x.fail_gate&&g&&g[x.fail_gate]){const k=G.find(k=>k.id===x.fail_gate)||{}; return `${esc(x.fail_gate)} ${esc(k.name||"")}에서 탈락 — ${esc(g[x.fail_gate].why)}`;}
+    return x.status==="passed"?"V1~V7 통과":"—"; };
+  const tbl=rtable([
+    {h:"가설", l:true, v:x=>`<b>${esc(x.id)}</b> ${esc(x.name)}${x.family==="R"?' <span class="muted">· 비교 기준</span>':""}`},
+    {h:"상태", v:x=>stBadge(x,L)},
+    {h:"관문 V1~V8", v:x=>gateDots(x,G)},
+    {h:"개발", v:x=>P(num(x,"dev")), c:x=>cls(num(x,"dev"))},
+    {h:"검증", v:x=>P(num(x,"val")), c:x=>cls(num(x,"val"))},
+    {h:"무작위 대비", v:x=>nz(num(x,"excess"))?"—":PP(num(x,"excess"))+"%p", c:x=>cls(num(x,"excess"))},
+    {h:"판정 이유", core:false, v:x=>why(x)},
+    {h:"논리", core:false, v:x=>esc(x.logic)},
+    {h:"보유", core:false, v:x=>esc(x.hold)},
+    {h:"데이터", core:false, v:x=>esc((x.needs||[]).join(" · "))},
+    {h:"거래 수", core:false, v:x=>R(x).trades?`개발 ${W(R(x).trades.dev)} · 검증 ${W(R(x).trades.val)}`:"—"},
+    {h:"관문 상세", core:false, v:x=>R(x).gates?Object.entries(R(x).gates).map(([k,g])=>`${g.pass?"●":"✕"} ${esc(k)} ${esc(g.why)}`).join("<br>"):"—"},
+    {h:"연도별 무작위 대비", core:false, v:x=>(R(x).years||[]).map(y=>`'${y.year.slice(2)} ${PP(y.excess)}`).join(" · ")||"—"},
+    {h:"등록", core:false, v:x=>`${esc(x.registered)} · 해시 ${esc(x.hash)}`},
+  ], rows, {rowCls:x=>x.status==="ready"||x.status==="live"?"rowchamp":""});
+  const legend=`<div class="card flow">${["registered","data_wait","checking","failed","hold","passed","final","testing","ready","live","live_warn"].map(k=>`<span class="st ${ST_CLS[k]||""}">${esc(L[k]||k)}</span> ${esc(ST_DESC[k])}`).join("<br>")}
+    <p class="note" style="margin-top:10px">흐름: 등록 → 검증중 → ✅ 검증 통과 → 🔒 봉인 구간 1회 시험 → 🧪 테스트(실시간 가상 20거래일) → 🏁 실전 대기 → <b>사용자가 결정하면</b> 🟢 실전. 어느 단계든 기준에 못 미치면 ❌ 실패로 끝납니다.</p></div>`;
+  const gl=`<div class="card flow">${G.map(k=>`<b>${esc(k.id)} ${esc(k.name)}</b> — ${esc(k.desc)}`).join("<br>")}
+    <p class="note" style="margin-top:10px">● 통과 · ✕ 탈락 · ○ 아직. 기간: 개발 2021~2023 · 검증 2024~2025.6 · 봉인 ${ds(B.periods.seal_start)}~(가설마다 한 번만 연다). 비용 0.25%·슬리피지 0.1% 반영. '무작위 대비'는 같은 날 같은 자격 종목 전체 평균과의 차이입니다.</p></div>`;
+  const rp=B.repro&&B.repro.rows?`<p class="note">시험장 점검(${esc(B.repro.date)}): 기존 규칙을 전 기간으로 다시 계산해 장기 검증과 대조 — ${B.repro.rows.map(r=>`${esc(r.id)} ${r.same?"일치":"불일치"}(${P(r.mine.mean)} / ${P(r.ref.mean)})`).join(" · ")}</p>`:"";
+  return sec(`조건식 재설계 일정 <span class="muted h2s">기준 ${ds(B.asof)} · 계산 ${esc(B.generated)}</span>`, ms)
+    + sec("상태 요약", chips)
+    + sec("가설 현황판", tbl + rp, "가설마다 상태 하나를 자동으로 판정합니다. 행을 누르면 논리·판정 이유·관문 상세가 펼쳐집니다. '비교 기준'은 지금 운영 중인 종가배팅 규칙을 같은 자로 잰 것입니다.")
+    + sec("상태 설명", legend) + sec("관문 8개", gl);
+}
 /* ───── 화면 ───── */
 function render(){
   const app=document.getElementById("app");
@@ -857,7 +923,7 @@ function render(){
     return;
   }
   const panels = {today: cbTodayBlock()+warnBlock()+candCards()+cbSummary()+oneLiners()+prevResult()+cbPrevBlock(D.closebet&&D.closebet.state&&D.closebet.state.prev, "전일 종가배팅 결과"),
-    closebet: cbTodayBlock()+cbTab(), swing: swingTab(), ext: extTab(), perf: perfTab(), lab: labTab(), log: logTab()+realTradesSec()};
+    closebet: cbTodayBlock()+cbTab(), swing: swingTab(), ext: extTab(), perf: perfTab(), hyp: hypTab(), lab: labTab(), log: logTab()+realTradesSec()};
   app.innerHTML = `<h1>조건식 검증</h1><p class="sub">${D.has_trades?`${D.days}거래일 · 후보 ${W(D.total)}건 · `:""}종목당 ${W(D.config.unit)}원 가정 · 최근 스캔 ${D.last_scan?ds(D.last_scan):"—"}${D.last_settle?` · 최근 정산 ${ds(D.last_settle)}`:""}</p>
     <nav class="tabbar" role="tablist" aria-label="대시보드 탭">${TABS.map(([id,nm,sh])=>`<button role="tab" id="t-${id}" aria-controls="p-${id}" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}"${sh?` aria-label="${nm}"`:""}>${sh?`<span class="tl">${nm}</span><span class="ts">${sh}</span>`:nm}</button>`).join("")}</nav>
     ${TABS.map(([id])=>`<div role="tabpanel" id="p-${id}" aria-labelledby="t-${id}" tabindex="0"${tab===id?"":" hidden"}>${panels[id]}</div>`).join("")}`;
