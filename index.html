@@ -126,12 +126,14 @@ td.up,td.down{font-weight:600}
   .rowchamp td{background:color-mix(in srgb,var(--rule) 35%,transparent)}
   [hidden]{display:none!important}
   /* 탭 */
-  .tabbar{position:sticky;top:0;z-index:5;display:flex;gap:4px;margin:0 0 24px;padding:8px 0;background:var(--paper);border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
-  .tabbar::-webkit-scrollbar{display:none}
-  .tabbar [role=tab]{flex:1 0 auto;min-width:0;font:inherit;font-size:14px;font-weight:560;padding:8px 9px;letter-spacing:-.02em;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
-  .tabbar [role=tab][aria-selected=true]{background:var(--ink);color:var(--paper)}
+  /* 탭 = 애플식 버튼 묶음(2026-12-14): 넓은 화면 한 줄 10칸 · 760px 이하 두 줄 5칸씩. 이름을 줄이거나 옆으로 밀 필요 없음 */
+  .tabwrap{position:sticky;top:0;z-index:5;background:var(--paper);padding:8px 0 10px;margin:0 0 20px}
+  .tabbar{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;padding:4px;background:var(--rule);border-radius:13px}
+  .tabbar [role=tab]{min-width:0;font:inherit;font-size:14px;font-weight:560;padding:8px 2px;letter-spacing:-.02em;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
+  .tabbar [role=tab]:hover{color:var(--ink)}
+  .tabbar [role=tab][aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12),0 1px 6px rgba(0,0,0,.08)}
   .tabbar .ts{display:none}
-  @media (max-width:420px){ .tabbar{gap:1px} .tabbar [role=tab]{font-size:12.5px;padding:7px 3px;border-radius:7px} .tabbar .tl{display:none} .tabbar .ts{display:inline} }
+  @media (max-width:760px){ .tabbar{grid-template-columns:repeat(5,minmax(0,1fr))} .tabbar [role=tab]{font-size:13.5px;padding:8px 1px} }
   .tabbar [role=tab]:focus-visible{outline:2px solid var(--fall);outline-offset:2px}
   [role=tabpanel]:focus{outline:none}
   /* 반응형 표: 핵심 열 + 행을 누르면 펼침 */
@@ -1059,10 +1061,9 @@ function render(){
   const panels = {sum: sumTab(), today: cbTodayBlock()+warnBlock()+candCards()+cbSummary()+oneLiners()+prevResult()+cbPrevBlock(D.closebet&&D.closebet.state&&D.closebet.state.prev, "전일 종가배팅 결과"),
     closebet: cbTodayBlock()+cbTab(), swing: swingTab(), danta: dantaTab(), ext: extTab(), perf: perfTab(), hyp: hypTab(), lab: labTab(), log: logTab()+realTradesSec()};
   app.innerHTML = `<h1>조건식 검증</h1><p class="sub">${D.has_trades?`${D.days}거래일 · 후보 ${W(D.total)}건 · `:""}종목당 ${W(D.config.unit)}원 가정 · 최근 스캔 ${D.last_scan?ds(D.last_scan):"—"}${D.last_settle?` · 최근 정산 ${ds(D.last_settle)}`:""}</p>
-    <nav class="tabbar" role="tablist" aria-label="대시보드 탭">${TABS.map(([id,nm,sh])=>`<button role="tab" id="t-${id}" aria-controls="p-${id}" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}"${sh?` aria-label="${nm}"`:""}>${sh?`<span class="tl">${nm}</span><span class="ts">${sh}</span>`:nm}</button>`).join("")}</nav>
+    <div class="tabwrap"><nav class="tabbar" role="tablist" aria-label="대시보드 탭">${TABS.map(([id,nm,sh])=>`<button role="tab" id="t-${id}" aria-controls="p-${id}" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}"${sh?` aria-label="${nm}"`:""}>${sh?`<span class="tl">${nm}</span><span class="ts">${sh}</span>`:nm}</button>`).join("")}</nav></div>
     ${TABS.map(([id])=>`<div role="tabpanel" id="p-${id}" aria-labelledby="t-${id}" tabindex="0"${tab===id?"":" hidden"}>${panels[id]}</div>`).join("")}`;
   wire();
-  const sel=document.getElementById("t-"+tab); if(sel) sel.parentNode.scrollLeft=Math.max(0, sel.offsetLeft-sel.parentNode.clientWidth/2+sel.offsetWidth/2);
 }
 function selectTab(id, focus){
   if(!TABS.some(t=>t[0]===id)) id="sum";
@@ -1070,7 +1071,6 @@ function selectTab(id, focus){
   document.querySelectorAll('[role="tab"]').forEach(b=>{const on=b.id==="t-"+id; b.setAttribute("aria-selected",on); b.tabIndex=on?0:-1; if(on&&focus) b.focus();});
   document.querySelectorAll('[role="tabpanel"]').forEach(p=>p.hidden = p.id!=="p-"+id);
   if(location.hash!=="#"+id) history.replaceState(null,"","#"+id);
-  const sel=document.getElementById("t-"+id); if(sel&&sel.scrollIntoView) sel.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 function wire(){
   const tabs=[...document.querySelectorAll('[role="tab"]')];
