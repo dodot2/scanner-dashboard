@@ -151,8 +151,11 @@ td.up,td.down{font-weight:600}
   .mkt{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;font-size:13px}
   .mkb{margin-top:auto}.mkt b{font-size:14px}.mkt .near{color:#C77700}
   .mks.hl{display:flex;flex-wrap:wrap;column-gap:8px}.mks.hl span{white-space:nowrap}
+  .mkrow3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .mkl.us{margin:14px 4px 6px}
+  .mk.sm{padding:10px 12px;gap:4px}.mk.sm .mkv{font-size:19px}.mk.sm .mkc{font-size:12.5px;margin-top:0}.mk.sm .mkn{font-size:13px}.mk.sm .live{margin-top:2px}
   .mkfoot{margin-top:12px;padding:0 4px;display:flex;flex-direction:column;gap:6px}
-  @media (max-width:420px){ .mk{padding:12px 11px 10px} .mkv{font-size:22px} .mkc{font-size:13px} .mkw{font-size:14px} .mkrow{gap:8px} }
+  @media (max-width:420px){ .mk{padding:12px 11px 10px} .mkv{font-size:22px} .mkc{font-size:13px} .mkw{font-size:14px} .mkrow{gap:8px} .mkrow3{gap:6px} .mk.sm{padding:8px 8px} .mk.sm .mkv{font-size:15px} .mk.sm .mkc{font-size:11.5px} .mk.sm .mkn{font-size:12px} .mk.sm .live{font-size:10.5px;white-space:normal} }
   @media (max-width:760px){ .tabbar{grid-template-columns:repeat(5,minmax(0,1fr))} .tabbar [role=tab]{font-size:13.5px;padding:8px 1px} }
   .tabbar [role=tab]:focus-visible{outline:2px solid var(--fall);outline-offset:2px}
   [role=tabpanel]:focus{outline:none}
@@ -978,7 +981,17 @@ function liveIdxHTML(){
         <div class="mkw"><span class="wxi">${esc(w.icon)}</span>${esc(w.name)}</div><div class="mkd">${esc(desc[w.code]||"")}</div></div>`:"";
     return `<div class="mk"><div class="mkh"><span class="mkn">${nm}</span>${badge}</div><div>${idx}</div>${wx}${line}</div>`;
   };
-  return `<div class="mkrow">${tile("KOSPI")}${tile("KOSDAQ")}</div>`;
+  // 미국(야후, 서버 3분마다) — 다우·나스닥은 우리 장중엔 지난밤 마감 값, 나스닥 선물은 우리 장중에도 움직임(약 10분 늦음)
+  const U=(LIVE&&LIVE.US)||{};
+  const ut=x=>{ if(!x||!x.t) return ""; const ago=(Date.now()-new Date(x.t.replace(" ","T")+":00+09:00").getTime())/60000;
+    return ago>30?`${md(x.t.slice(0,10).replace(/-/g,""))} ${x.t.slice(11)} 마감`:`<i></i>${x.t.slice(11)}`; };
+  const us=[["DJI","다우"],["IXIC","나스닥"],["NQ","나스닥 선물"]].map(([k,nm])=>{const x=U[k];
+    if(!x) return `<div class="mk sm"><div class="mkh"><span class="mkn">${nm}</span></div><div class="mks">${LIVE?"값 없음":"불러오는 중…"}</div></div>`;
+    const c=x.chg>0?"up":x.chg<0?"down":"zero", ar=x.chg>0?"▲":x.chg<0?"▼":"–", live=!/마감/.test(ut(x));
+    return `<div class="mk sm"><div class="mkh"><span class="mkn">${nm}</span></div><div class="mkv ${c}">${f2(x.cur)}</div>
+      <div class="mkc ${c}">${ar} ${x.pct>0?"+":""}${Number(x.pct).toFixed(2)}%</div><div class="live${live?" on":""}">${ut(x)}</div></div>`;}).join("");
+  return `<div class="mkrow">${tile("KOSPI")}${tile("KOSDAQ")}</div>
+    <div class="mkl us"><span>미국</span><span>야후 금융 · 서버 3분마다</span></div><div class="mkrow3">${us}</div>`;
 }
 async function pollLive(){
   try{ const r=await fetch(LIVE_URL+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status); LIVE=await r.json(); LIVE_ERR=false; }
@@ -1004,7 +1017,7 @@ function sumTab(){
   const defs=order.map(c=>`<tr><td class="l">${esc(B.weather.icon[c])} <b>${esc(B.weather.name[c])}</b></td><td class="l">${esc(B.weather.desc[c])}</td></tr>`).join("");
   const weather=sec(`오늘 시장 날씨`, `<div><div id="liveidx">${liveIdxHTML()}</div>
     <div class="mkfoot"><p class="note" style="margin:0">${models.length?`이 날씨에 맞는 모델: <b>${models.filter(fit).map(x=>esc(x.id)).join(", ")||"없음"}</b>`:"검증을 통과한 모델이 아직 없어, 날씨에 맞춰 쓸 공식이 없습니다."}</p>
-    <details><summary class="note">읽는 법 · 날씨 6개 정의</summary><p class="note">지수 = 키움 값을 서버가 장중 1분마다 받아 올림(화면은 30초마다 다시 읽음). 날씨 = 전날 지수 마감으로 정한 시장 국면 — 가설의 '언제 들어가나'가 이걸로 정해집니다. 투매선 = 오늘 종가가 이 아래면 폭락·투매일(3% 안으로 다가오면 주황).</p>
+    <details><summary class="note">읽는 법 · 날씨 6개 정의</summary><p class="note">지수 = 키움 값을 서버가 장중 1분마다 받아 올림(화면은 30초마다 다시 읽음). 미국 = 야후 금융 값을 서버가 3분마다 받음 — 다우·나스닥은 우리 장중엔 지난밤 마감, 나스닥 선물은 우리 장중에도 움직임(약 10분 늦음). 키움 미국주식 API로 옮길 예정. 날씨 = 전날 지수 마감으로 정한 시장 국면 — 가설의 '언제 들어가나'가 이걸로 정해집니다. 투매선 = 오늘 종가가 이 아래면 폭락·투매일(3% 안으로 다가오면 주황).</p>
     <table class="tbl"><tbody>${defs}</tbody></table></details></div></div>`);
   // 오늘 신호
   const picks=Wt.filter(w=>w.new);
