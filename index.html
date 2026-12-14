@@ -105,7 +105,11 @@
   .flow{font-size:13px;line-height:1.9}
   .mdl{margin-bottom:14px}.mdl h3{font-size:15px;margin:0 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .mdl .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
-  .wwe{display:grid;gap:4px;margin:6px 0 0;font-size:13px}.wwe div{display:grid;grid-template-columns:78px 1fr;gap:6px}.wwe b{color:var(--muted,#666);font-weight:600}
+  .card.urgent{border:2px solid var(--fall-strong,#d93025);box-shadow:0 0 0 3px color-mix(in srgb,#d93025 18%,transparent)}
+.ualert{padding:8px 10px;margin:0 0 8px;border-left:4px solid #d93025;background:color-mix(in srgb,#d93025 8%,transparent);border-radius:6px;font-size:14px;line-height:1.5}
+.ualert.amber{border-left-color:#e8a317;background:color-mix(in srgb,#e8a317 10%,transparent)}
+tr.rowwarn td{background:color-mix(in srgb,#e8a317 12%,transparent)}
+.wwe{display:grid;gap:4px;margin:6px 0 0;font-size:13px}.wwe div{display:grid;grid-template-columns:78px 1fr;gap:6px}.wwe b{color:var(--muted,#666);font-weight:600}
 .wxrow{display:flex;flex-wrap:wrap;gap:18px}.wx{font-size:15px}.wxi{font-size:22px;margin-right:6px;vertical-align:-3px}
 td.up,td.down{font-weight:600}
 .smap td,.smap th{white-space:nowrap;padding:6px 5px;font-size:12.5px;text-align:center}.smap th{font-size:11.5px;line-height:1.3}.smap td.l{text-align:left}
@@ -218,13 +222,13 @@ const PP = n => nz(n) ? "—" : (n>0?"+":n<0?"−":"") + Math.abs(Number(n)).toF
 const PP3 = n => nz(n) ? "—" : (n>0?"+":n<0?"−":"") + Math.abs(Number(n)).toFixed(3);
 const T = v => nz(v) ? "—" : v;
 const NAME = {a:"기존 방식", b:"새 방식", c:"5일 홀딩"};
-const TABS = [["today","오늘"],["closebet","종가배팅"],["swing","스윙"],["ext","외부 추천","외부"],["perf","성적"],["hyp","가설 검증","검증"],["lab","연구실"],["log","기록"]];
+const TABS = [["sum","요약"],["today","오늘"],["closebet","종가배팅"],["swing","스윙"],["ext","외부 추천","외부"],["perf","성적"],["hyp","가설 검증","검증"],["lab","연구실"],["log","기록"]];
 const LABEL={gapfail:"갭상 후 밀림 제한",basic:"기본 자격",trend252:"52주 고점 근접",trend20:"20일 고점 근접",volume:"거래량 급증",bullish:"양봉",tail:"윗꼬리 짧음",change:"등락률 범위"};
 const yamlOf = set => { const g={}; Object.entries(set).forEach(([k,v])=>{const [a,b]=k.split("."); (g[a]=g[a]||[]).push(`  ${b}: ${v}`);}); return Object.entries(g).map(([a,l])=>`${a}:\n${l.join("\n")}`).join("\n"); };
 const fmtV = v => (typeof v==="number" && Math.abs(v)>=1e8) ? (v/1e8).toLocaleString("ko-KR")+"억" : v;
 const setText = set => Object.entries(set).map(([k,v])=>k.split(".")[1]+" "+fmtV(v)).join(", ");
 let D=null, scen="b";
-let tab = (location.hash||"").slice(1); if(!TABS.some(t=>t[0]===tab)) tab="today";
+let tab = (location.hash||"").slice(1); if(!TABS.some(t=>t[0]===tab)) tab="sum";
 
 /* 반응형 표: core 열만 보이고 나머지는 행을 누르면 펼친다. 좁은 화면(720px 미만)에서는 행이 카드로 바뀐다. */
 function rtable(cols, rows, o={}){
@@ -923,6 +927,41 @@ function scenMap(B){
     <p class="note" style="margin-top:8px">숫자 = 그 날씨에 들어간 거래의 무작위 대비 초과수익(%p), 작은 숫자 = 거래 수. +1%p 이상 빨강(좋음) · −1%p 이하 파랑(나쁨). 개발+검증 구간만(봉인 구간 제외). 칸에 마우스를 올리면 평균 수익·t값.</p>
     <p class="note">⚠ 이 표에서 좋아 보이는 칸을 골라 새 가설을 만들면 '결과를 보고 찾은 것'이 됩니다. 그런 가설은 V9(안 본 구간 2008~2020 확인)를 반드시 통과해야 합니다.</p></div>`);
 }
+function sumTab(){
+  const B=D.lab_board||{}, Wt=B.watch||[], AL=(B.alerts&&B.alerts.items)||[], hy=B.hyps||[];
+  const asof=B.asof||"";
+  // 🚨 긴급: 오늘 장중 감시 알림(빨강) + 오늘 정리일·목표 3% 안(주황)
+  const near=Wt.filter(w=>w.expire===asof||(w.targets||[]).some(t=>!t.hit&&w.last>=t.price*0.97));
+  const ac=a=>`<div class="ualert"><b>${esc(a.name)}</b> <span class="muted">${esc(a.code)} · ${esc(a.model)} ${a.mode==="live"?"🟢 실전":"🧪 테스트"} · ${esc(a.time)}</span><br>${esc(a.msg)}<br><span class="muted">진입 ${md(a.entry_date)} ${W(a.entry)}원 → ${W(a.cur)}원 (${P(a.ret,1)})</span></div>`;
+  const nc=w=>{const t=(w.targets||[]).find(t=>!t.hit&&w.last>=t.price*0.97); return `<div class="ualert amber"><b>${esc(w.name)}</b> <span class="muted">${esc(w.code)} · ${esc(w.model)}</span><br>${w.expire===asof?"⏰ 오늘이 정리일 — 규칙상 오늘 종가에 판다":`🎯 목표 +${t.pct}% (${W(t.price)}원)까지 ${P((t.price/w.last-1)*100,1)}`}</div>`;};
+  const urgent=(AL.length||near.length)?`<section class="sec"><h2>🚨 지금 볼 것</h2><div class="card urgent">${AL.map(ac).join("")}${near.map(nc).join("")}
+      <p class="note" style="margin:8px 0 0">빨강 = 오늘 장중 감시가 보낸 알림(텔레그램으로 바로 감) · 주황 = 어제 종가 기준 정리일·목표 3% 안. 모델 규칙에 닿았다는 뜻이고, 주문은 직접 판단하십니다.</p></div></section>`:"";
+  // 날씨
+  const t=(B.weather&&B.weather.today)||{};
+  const wx=["KOSPI","KOSDAQ"].map(m=>t[m]?`<div class="wx"><span class="wxi">${esc(t[m].icon)}</span><b>${m==="KOSPI"?"코스피":"코스닥"}</b> ${esc(t[m].name)}</div>`:"").join("");
+  const models=hy.filter(x=>["testing","ready","live","live_warn"].includes(x.status));
+  const fit=x=>{const w=(x.result&&x.result.spec)||x.spec||{}; return w.when?w.when.some(c=>t.KOSPI&&t.KOSPI.code===c||t.KOSDAQ&&t.KOSDAQ.code===c):true;};
+  const weather=sec(`오늘 시장 날씨 <span class="muted h2s">${ds(asof||"00000000")} 마감 기준</span>`, `<div class="card"><div class="wxrow">${wx||"—"}</div>
+    <p class="note" style="margin:8px 0 0">${models.length?`이 날씨에 맞는 모델: ${models.filter(fit).map(x=>esc(x.id)).join(", ")||"없음"}`:"검증을 통과한 모델이 아직 없어, 날씨에 맞춰 쓸 공식이 없습니다."}</p></div>`);
+  // 오늘 신호
+  const picks=Wt.filter(w=>w.new);
+  const pickRow=w=>`<tr><td class="l"><b>${esc(w.name)}</b> <span class="muted">${esc(w.code)}</span><br><span class="muted" style="font-size:12px">${esc(w.model)} ${w.mode==="live"?"🟢":"🧪"}</span></td><td>${W(w.entry)}</td><td class="l" style="font-size:12.5px">${(w.targets||[]).map(t=>`+${t.pct}% ${W(t.price)}`).join("<br>")||"—"}</td><td>${md(w.expire)}</td></tr>`;
+  const sig=sec(`오늘 신호 종목 <span class="muted h2s">${picks.length}개</span>`, picks.length?`<div class="card" style="overflow-x:auto"><table class="smap"><thead><tr><th class="l">종목 · 모델</th><th>진입 기준가</th><th class="l">목표</th><th>정리일</th></tr></thead><tbody>${picks.map(pickRow).join("")}</tbody></table>
+      <p class="note" style="margin-top:8px">진입 기준가 = 신호일 종가. 목표에 닿으면 그 몫을 팔고, 못 닿으면 정리일 종가에 판다(모델 규칙).</p></div>`
+    : emptyCard("오늘 신호 종목이 없습니다.", models.length?"테스트·실전 모델 중 오늘 조건에 맞는 종목이 없었습니다.":"검증을 통과한 모델이 아직 없습니다. 통과하면 여기에 '언제·무엇을·어떻게 파나'에 맞는 종목이 매일 나옵니다."));
+  // 추적 중
+  const hold=Wt.filter(w=>!w.new);
+  const hRow=w=>{const nx=(w.targets||[]).find(t=>!t.hit); return `<tr${w.expire===asof?' class="rowwarn"':""}><td class="l"><b>${esc(w.name)}</b><br><span class="muted" style="font-size:12px">${esc(w.model)} ${w.mode==="live"?"🟢":"🧪"} · ${md(w.entry_date)} 진입</span></td><td class="${cls(w.ret)}">${P(w.ret,1)}</td><td>${nx?`${P((nx.price/w.last-1)*100,1)}`:"—"}</td><td>${W(w.held)}/${W(w.days)}일</td></tr>`;};
+  const trk=sec(`가상 보유 중 <span class="muted h2s">${hold.length}종목</span>`, hold.length?`<div class="card" style="overflow-x:auto"><table class="smap"><thead><tr><th class="l">종목</th><th>수익률</th><th>다음 목표까지</th><th>보유</th></tr></thead><tbody>${hold.map(hRow).join("")}</tbody></table>
+      <p class="note" style="margin-top:8px">어제 종가 기준. 장중(09:10~15:20 10분마다)에는 서버가 따로 감시해 기준에 닿으면 텔레그램으로 알립니다.</p></div>`
+    : emptyCard("가상으로 들고 있는 종목이 없습니다.","테스트·실전 모델이 고른 종목을 신호일 종가에 샀다고 치고 여기서 추적합니다."));
+  // 참고: 기존 후보
+  const X=D.closebet_today, n=X&&X.rows?X.rows.length:0;
+  const ref=sec("참고 — 기존 스캐너 후보", `<div class="card"><p class="note" style="margin:0">${n?`오늘 종가배팅 후보 ${n}개(${X.rows.slice(0,5).map(r=>esc(r.name)).join(", ")}).`:"오늘 종가배팅 후보 없음."} 이 규칙은 6년 검증에서 마이너스라 <b>기록용</b>입니다. 자세한 건 <a href="#closebet">종가배팅 탭</a>.</p></div>`);
+  const cnt=B.counts||{};
+  const prog=`<p class="note">가설 진행: ${Object.entries(cnt).map(([k,v])=>`${esc((B.labels||{})[k]||k)} ${v}`).join(" · ")} — <a href="#hyp">검증 탭</a></p>`;
+  return urgent + weather + sig + trk + ref + prog;
+}
 function modelCard(x,L,mode){
   const t=x.track||{}, f=(mode==="live"?t.live:t.test)||{}, p5=t.p5_20;
   let h=`<div class="card mdl"><h3>${esc(x.id)} ${esc(x.name)} ${stBadge(x,L)}</h3>${wwe(x)}`;
@@ -996,7 +1035,7 @@ function render(){
     app.innerHTML=`<h1>조건식 검증</h1><p class="sub">후보 종목을 가상으로 매매해 조건이 실제로 먹히는지 확인합니다.</p><div class="card empty"><p>아직 기록이 없습니다.</p><p>스캐너가 처음 돌고 나면 후보가, 다음 거래일 장 마감 후에 평가 결과가 쌓입니다.</p></div>`;
     return;
   }
-  const panels = {today: cbTodayBlock()+warnBlock()+candCards()+cbSummary()+oneLiners()+prevResult()+cbPrevBlock(D.closebet&&D.closebet.state&&D.closebet.state.prev, "전일 종가배팅 결과"),
+  const panels = {sum: sumTab(), today: cbTodayBlock()+warnBlock()+candCards()+cbSummary()+oneLiners()+prevResult()+cbPrevBlock(D.closebet&&D.closebet.state&&D.closebet.state.prev, "전일 종가배팅 결과"),
     closebet: cbTodayBlock()+cbTab(), swing: swingTab(), ext: extTab(), perf: perfTab(), hyp: hypTab(), lab: labTab(), log: logTab()+realTradesSec()};
   app.innerHTML = `<h1>조건식 검증</h1><p class="sub">${D.has_trades?`${D.days}거래일 · 후보 ${W(D.total)}건 · `:""}종목당 ${W(D.config.unit)}원 가정 · 최근 스캔 ${D.last_scan?ds(D.last_scan):"—"}${D.last_settle?` · 최근 정산 ${ds(D.last_settle)}`:""}</p>
     <nav class="tabbar" role="tablist" aria-label="대시보드 탭">${TABS.map(([id,nm,sh])=>`<button role="tab" id="t-${id}" aria-controls="p-${id}" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}"${sh?` aria-label="${nm}"`:""}>${sh?`<span class="tl">${nm}</span><span class="ts">${sh}</span>`:nm}</button>`).join("")}</nav>
@@ -1004,7 +1043,7 @@ function render(){
   wire();
 }
 function selectTab(id, focus){
-  if(!TABS.some(t=>t[0]===id)) id="today";
+  if(!TABS.some(t=>t[0]===id)) id="sum";
   tab=id;
   document.querySelectorAll('[role="tab"]').forEach(b=>{const on=b.id==="t-"+id; b.setAttribute("aria-selected",on); b.tabIndex=on?0:-1; if(on&&focus) b.focus();});
   document.querySelectorAll('[role="tabpanel"]').forEach(p=>p.hidden = p.id!=="p-"+id);
