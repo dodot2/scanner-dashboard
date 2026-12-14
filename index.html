@@ -154,6 +154,7 @@ td.up,td.down{font-weight:600}
   .mkrow3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
   .mkl.us{margin:14px 4px 6px}
   .mk.sm{padding:10px 12px;gap:4px}.mk.sm .mkv{font-size:19px}.mk.sm .mkc{font-size:12.5px;margin-top:0}.mk.sm .mkn{font-size:13px}.mk.sm .live{margin-top:2px}
+  .asof{font-size:11.5px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
   .mkfoot{margin-top:12px;padding:0 4px;display:flex;flex-direction:column;gap:6px}
   @media (max-width:420px){ .mk{padding:12px 11px 10px} .mkv{font-size:22px} .mkc{font-size:13px} .mkw{font-size:14px} .mkrow{gap:8px} .mkrow3{gap:6px} .mk.sm{padding:8px 8px} .mk.sm .mkv{font-size:15px} .mk.sm .mkc{font-size:11.5px} .mk.sm .mkn{font-size:12px} .mk.sm .live{font-size:10.5px;white-space:normal} }
   @media (max-width:760px){ .tabbar{grid-template-columns:repeat(5,minmax(0,1fr))} .tabbar [role=tab]{font-size:13.5px;padding:8px 1px} }
@@ -965,16 +966,20 @@ function liveIdxHTML(){
   const today=LIVE&&LIVE.date===k.ymd, open=today&&LIVE.session==="open"&&marketOpen();
   const ageMin=LIVE?(Date.now()-new Date(LIVE.time.replace(" ","T")+"+09:00").getTime())/60000:0;
   const stale=open&&ageMin>3;
+  // 값의 기준 시점(2026-12-14): 서버가 받은 시각으로 '장중 HH:MM 값'·'종가'·'장 시작 전(전 거래일 종가)'을 가른다
+  const dw=ymd=>{const d=new Date(Date.UTC(+ymd.slice(0,4),+ymd.slice(4,6)-1,+ymd.slice(6,8))); return `${+ymd.slice(4,6)}/${+ymd.slice(6,8)}(${"일월화수목금토"[d.getUTCDay()]})`;};
+  const krAsof=()=>{ if(!LIVE) return ""; const fh=LIVE.time.slice(11,16), fhm=+fh.replace(":","");
+    return fhm<900?`${dw(LIVE.date)} 장 시작 전 · 전 거래일 종가`:fhm>=1530?`${dw(LIVE.date)} 종가`:`${dw(LIVE.date)} ${fh} 값`; };
   const badge=!LIVE?`<span class="live">${LIVE_ERR?"연결 전":"불러오는 중"}</span>`
     :stale?`<span class="live warn"><i></i>${Math.round(ageMin)}분째 멈춤</span>`
-    :open?`<span class="live on"><i></i>실시간 ${LIVE.time.slice(11,16)}</span>`
-    :`<span class="live"><i></i>${today?"장 마감 "+LIVE.time.slice(11,16):ds(LIVE.date)+" 마감"}</span>`;
+    :open?`<span class="live on"><i></i>실시간</span>`
+    :`<span class="live"><i></i>${+LIVE.time.slice(11,13)<9&&today?"장 전":"장 마감"}</span>`;
   const tile=m=>{
     const nm=m==="KOSPI"?"코스피":"코스닥", x=LIVE&&LIVE[m], w=t[m];
     let idx=`<div class="mks">${LIVE_ERR?"지수를 아직 못 받았습니다":"지수 불러오는 중…"}</div>`, line="";
     if(x){ const c=x.chg>0?"up":x.chg<0?"down":"zero", ar=x.chg>0?"▲":x.chg<0?"▼":"–";
       idx=`<div class="mkv ${c}">${f2(x.cur)}</div><div class="mkc ${c}">${ar} ${f2(Math.abs(x.chg))} · ${x.pct>0?"+":""}${Number(x.pct).toFixed(2)}%</div>
-        <div class="mks hl"><span>고 ${f2(x.high)}</span><span>저 ${f2(x.low)}</span></div>`;
+        <div class="mks hl"><span>고 ${f2(x.high)}</span><span>저 ${f2(x.low)}</span></div><div class="asof">${krAsof()}</div>`;
       if(x.line){ const gap=(x.line/x.cur-1)*100;
         line=`<div class="mkz mkb"><div class="mkl"><span>투매선까지</span></div><div class="mkt"><span>${f2(x.line)}</span><b class="${gap>-3?"near":""}">${gap.toFixed(1)}%</b></div></div>`; } }
     const wx=w?`<div class="mkz"><div class="mkl"><span>날씨</span><span>${md(w.date)} 마감 기준</span></div>
@@ -983,15 +988,17 @@ function liveIdxHTML(){
   };
   // 미국(야후, 서버 3분마다) — 다우·나스닥은 우리 장중엔 지난밤 마감 값, 나스닥 선물은 우리 장중에도 움직임(약 10분 늦음)
   const U=(LIVE&&LIVE.US)||{};
-  const ut=x=>{ if(!x||!x.t) return ""; const ago=(Date.now()-new Date(x.t.replace(" ","T")+":00+09:00").getTime())/60000;
-    return ago>30?`${md(x.t.slice(0,10).replace(/-/g,""))} ${x.t.slice(11)} 마감`:`<i></i>${x.t.slice(11)}`; };
+  // 다우·나스닥: 마지막 값이 30분 넘게 그대로면 미국 장 마감 값 → 미국 날짜(한국 시각 −12시간이면 미국 장 날짜)로 '종가'
+  const ut=(k,x)=>{ if(!x||!x.t) return ""; const T=new Date(x.t.replace(" ","T")+":00+09:00"), ago=(Date.now()-T.getTime())/60000;
+    if(k!=="NQ"&&ago>30){ const u=new Date(T.getTime()+9*3600e3-12*3600e3).toISOString().slice(0,10).replace(/-/g,""); return `미국 ${dw(u)} 종가`; }
+    return `<i></i>${dw(x.t.slice(0,10).replace(/-/g,""))} ${x.t.slice(11)} 값`; };
   const us=[["DJI","다우"],["IXIC","나스닥"],["NQ","나스닥 선물"]].map(([k,nm])=>{const x=U[k];
     if(!x) return `<div class="mk sm"><div class="mkh"><span class="mkn">${nm}</span></div><div class="mks">${LIVE?"값 없음":"불러오는 중…"}</div></div>`;
-    const c=x.chg>0?"up":x.chg<0?"down":"zero", ar=x.chg>0?"▲":x.chg<0?"▼":"–", live=!/마감/.test(ut(x));
+    const c=x.chg>0?"up":x.chg<0?"down":"zero", ar=x.chg>0?"▲":x.chg<0?"▼":"–", live=!/종가/.test(ut(k,x));
     return `<div class="mk sm"><div class="mkh"><span class="mkn">${nm}</span></div><div class="mkv ${c}">${f2(x.cur)}</div>
-      <div class="mkc ${c}">${ar} ${x.pct>0?"+":""}${Number(x.pct).toFixed(2)}%</div><div class="live${live?" on":""}">${ut(x)}</div></div>`;}).join("");
+      <div class="mkc ${c}">${ar} ${x.pct>0?"+":""}${Number(x.pct).toFixed(2)}%</div><div class="live${live?" on":""}">${ut(k,x)}</div></div>`;}).join("");
   return `<div class="mkrow">${tile("KOSPI")}${tile("KOSDAQ")}</div>
-    <div class="mkl us"><span>미국</span><span>야후 금융 · 서버 3분마다</span></div><div class="mkrow3">${us}</div>`;
+    <div class="mkl us"><span>미국</span><span>야후 금융 · 서버 3분마다 · 선물은 약 10분 늦음</span></div><div class="mkrow3">${us}</div>`;
 }
 /* 읽는 창구(2026-12-14 수정): raw 주소는 GitHub CDN이 5분간 예전 값을 돌려줘서, GitHub API(캐시 60초)로 먼저 읽는다.
    API는 같은 회선에서 시간당 60번까지라(바뀌지 않은 응답 304는 안 셈) 남은 횟수가 3 이하이거나 막히면 초기화 시각까지 raw로 읽는다. */
