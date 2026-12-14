@@ -103,6 +103,11 @@
   .ms div{border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:12.5px}
   .ms div b{display:block;font-size:13.5px}.ms .now{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}.ms .done{opacity:.55}
   .flow{font-size:13px;line-height:1.9}
+  .mdl{margin-bottom:14px}.mdl h3{font-size:15px;margin:0 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .mdl .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
+  .mdl .kpi>div{border:1px solid var(--rule);border-radius:8px;padding:8px 10px;min-width:0}.mdl .kpi .k{font-size:12px;color:var(--muted)}.mdl .kpi .v{font-size:17px;font-weight:600}
+  .mdl .call{border:1px solid #2DA44E;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13.5px}
+  .mdl .mt{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.mdl .mt td,.mdl .mt th{padding:5px 6px;border-bottom:1px solid var(--rule);text-align:right}.mdl .mt .l{text-align:left}
   .bdg{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;border:1px solid var(--rule);color:var(--muted)}
   .bdg.go{background:var(--ink);color:var(--paper);border-color:var(--ink)}
   .bdg.no{text-decoration:line-through}
@@ -862,17 +867,45 @@ function extTab(){
 }
 
 /* ───── 가설 검증(조건식 재설계) ───── */
-const ST_CLS={passed:"ok",final:"ok",testing:"ok",ready:"go",live:"go",failed:"no",hold:"wait",data_wait:"wait",live_warn:"wait"};
-const ST_ORDER=["live","live_warn","ready","testing","final","passed","checking","hold","data_wait","registered","failed"];
+const ST_CLS={retired:"no",passed:"ok",final:"ok",testing:"ok",ready:"go",live:"go",failed:"no",hold:"wait",data_wait:"wait",live_warn:"wait"};
+const ST_ORDER=["live","live_warn","retired","ready","testing","final","passed","checking","hold","data_wait","registered","failed"];
 const ST_DESC={registered:"규칙만 적어 둠(결과 보기 전 해시 고정). 계산 코드 작성 전",data_wait:"필요한 데이터를 아직 못 모음",checking:"관문 계산 중",
   failed:"관문 하나라도 못 넘음 — 다시 꺼내지 않음",hold:"거래 수가 모자라 판정 불가",passed:"관문 V1~V7 통과 → 봉인 구간 시험 대기",
   final:"봉인 구간을 한 번 열어 채점 중",testing:"실시간 가상 매매 기간(20거래일·거래 10건↑)",ready:"테스트 통과 — 실전으로 쓸지 결정할 차례",
-  live:"실전 사용 중(주문은 직접)",live_warn:"실전 성적이 기대 범위 아래 — 재검토 필요"};
+  live:"실전 사용 중(주문은 직접)",live_warn:"실전 성적이 기대 범위 아래 — 재검토 필요",retired:"사용자가 실전 사용을 멈춤(기록은 남김)"};
 function stBadge(x,L){ return `<span class="st ${ST_CLS[x.status]||""}">${esc(L[x.status]||x.status)}</span>`; }
 function gateDots(x,G){
   const g=(x.result&&x.result.gates)||{};
   return `<span class="gd" aria-label="관문">${G.map(k=>{ if(k.id==="V1") return `<span class="p" title="V1 사전 등록">●</span>`;
     const v=g[k.id]; return v?`<span class="${v.pass?"p":"f"}" title="${esc(k.id+" "+k.name+": "+v.why)}">${v.pass?"●":"✕"}</span>`:`<span class="n" title="${esc(k.id+" "+k.name+": 아직")}">○</span>`;}).join("")}</span>`;
+}
+
+const TRACK=["testing","ready","live","live_warn","retired"];
+function pbar(lbl,n,need,txt){ const pc=Math.min(100,(n||0)/need*100);
+  return `<div class="meter"><span>${lbl}</span><span class="t"><span class="f" style="width:${pc}%;display:block"></span></span><span class="n">${txt}</span></div>`; }
+function picksTbl(ps){ if(!ps||!ps.length) return `<p class="note">오늘(최신 거래일) 신호 없음 — 사지 않는 날입니다.</p>`;
+  return `<table class="mt"><thead><tr><th class="l">오늘 신호 종목</th><th>종가</th><th>등락</th><th>정렬값</th></tr></thead><tbody>${ps.map(p=>
+    `<tr><td class="l">${esc(p.name)} <span class="muted">${esc(p.code)}</span></td><td>${W(p.close)}</td><td class="${cls(p.change)}">${P(p.change)}</td><td>${T(p.key_val)}</td></tr>`).join("")}</tbody></table>`; }
+function tradesTbl(L){ if(!L||!L.length) return "";
+  return `<details><summary class="note">최근 거래 ${L.length}건</summary><table class="mt"><thead><tr><th class="l">신호일</th><th class="l">종목</th><th>진입 기준가</th><th>수익</th></tr></thead><tbody>${[...L].reverse().map(([d,c,n,cl,r,e])=>
+    `<tr><td class="l">${md(d)}</td><td class="l">${esc(n)}</td><td>${W(cl)}</td><td class="${cls(r)}">${nz(r)?"보유 중":P(r)}</td></tr>`).join("")}</tbody></table></details>`; }
+function kpis(f,p5){ return `<div class="kpi">
+    <div><div class="k">끝난 거래</div><div class="v">${W(f.trades)}건</div><div class="k">보유 중 ${W(f.open)}건</div></div>
+    <div><div class="k">평균 (날짜별 바구니)</div><div class="v ${cls(f.basket_mean)}">${P(f.basket_mean)}</div><div class="k">승률 ${nz(f.win)?"—":f.win+"%"}</div></div>
+    <div><div class="k">누적 손익 (종목당 100만원)</div><div class="v ${cls(f.pnl_krw)}">${W(f.pnl_krw)}원</div></div>
+    <div><div class="k">합격·경고선 (최근 20일)</div><div class="v">${P(p5)}</div><div class="k">최근 20일 ${P(f.last20)}</div></div></div>`; }
+function modelCard(x,L,mode){
+  const t=x.track||{}, f=(mode==="live"?t.live:t.test)||{}, p5=t.p5_20;
+  let h=`<div class="card mdl"><h3>${esc(x.id)} ${esc(x.name)} ${stBadge(x,L)}</h3><p class="note" style="margin:0">${esc(x.logic)} · 보유 ${esc(x.hold)}</p>`;
+  if(mode==="test"){
+    h+=`<p class="note" style="margin:8px 0 0">테스트 시작 ${ds(f.start||"00000000")} 다음 거래일부터 · 봉인 시험 ${P(x.seal&&x.seal.seal&&x.seal.seal.mean)} (무작위 대비 ${PP(x.seal&&x.seal.excess_seal&&x.seal.excess_seal.mean)}%p)</p>`
+      + pbar("거래일",f.days,20,`${W(f.days)} / 20일${f.days>=20&&f.trades<10?" · 거래 10건까지 최대 40일":""}`) + pbar("끝난 거래",f.trades,10,`${W(f.trades)} / 10건`);
+    if(x.status==="ready") h+=`<div class="call"><b>🏁 테스트 통과 — 실전 전환 결정이 필요합니다.</b><br>채팅으로 "${esc(x.id)} 실전 전환"이라고 말씀하시면 🟢 실전으로 옮기고, 그날부터 실전 성적을 따로 셉니다. 주문은 직접 하십니다.</div>`;
+  } else {
+    h+=`<p class="note" style="margin:8px 0 0">실전 시작 ${ds(t.live_start||"00000000")}${t.live_end?` · 중단 ${ds(t.live_end)}`:""} · 테스트 성적 ${P(t.test_done&&t.test_done.mean)} (${W(t.test_done&&t.test_done.trades)}건)</p>`;
+    if(x.status==="live_warn") h+=`<div class="call" style="border-color:var(--warn-rule);background:var(--warn-bg);color:var(--warn-ink)"><b>⚠ 최근 20일 성적이 경고선 아래입니다.</b> 재검토가 필요합니다. 계속 쓸지, 중단할지 정해 주세요.</div>`;
+  }
+  return h + kpis(f,p5) + (x.status!=="retired"?picksTbl(t.picks):"") + tradesTbl(f.trades_list) + `</div>`;
 }
 function hypTab(){
   const B=D.lab_board;
@@ -883,9 +916,16 @@ function hypTab(){
     <p class="note" style="margin-top:10px">완성 기한 <b>2027-03-31</b> — 🏁 실전 대기 가설이 1개 이상이거나, '우위 없음'으로 공식 결론. 통과한 가설은 기다리지 않고 바로 다음 단계로 갑니다.</p>`;
   const cnt=B.counts||{};
   const chips=`<div class="chips">${ST_ORDER.filter(k=>cnt[k]).map(k=>`<span class="st ${ST_CLS[k]||""}">${esc(L[k]||k)} ${cnt[k]}</span>`).join("")}</div>`;
-  const rows=[...B.hyps].sort((a,b)=>(a.family==="R")-(b.family==="R")||ST_ORDER.indexOf(a.status)-ST_ORDER.indexOf(b.status)||a.id.localeCompare(b.id));
+  const live=B.hyps.filter(x=>["live","live_warn","retired"].includes(x.status)), test=B.hyps.filter(x=>["testing","ready"].includes(x.status));
+  const liveSec=sec(`🟢 실전 모델 <span class="muted h2s">${live.filter(x=>x.status!=="retired").length}개</span>`, live.length?live.map(x=>modelCard(x,L,"live")).join(""):
+      emptyCard("아직 실전으로 옮긴 모델이 없습니다.","테스트를 통과한 모델(🏁 실전 대기)을 직접 실전 전환하시면 여기로 옮겨지고, 매일 오늘 신호 종목과 실전 성적이 나옵니다."),
+      "실제로 쓰기로 정하신 모델입니다. 성적이 테스트 때보다 크게 나빠지면 ⚠ 실전 경고로 바뀝니다.");
+  const testSec=sec(`🧪 테스트 중 모델 <span class="muted h2s">${test.length}개</span>`, test.length?test.map(x=>modelCard(x,L,"test")).join(""):
+      emptyCard("지금 테스트 중인 모델이 없습니다.","관문 V1~V7과 봉인 구간 시험을 모두 통과한 가설만 여기로 옵니다. 실시간 가상 매매 20거래일·거래 10건 이상을 채우고 합격선을 넘으면 🏁 실전 대기가 됩니다."),
+      "검증을 통과해 실시간 가상 매매로 시험 중인 모델입니다. 돈은 들어가지 않습니다.");
+  const rows=[...B.hyps].filter(x=>!TRACK.includes(x.status)).sort((a,b)=>(a.family==="R")-(b.family==="R")||ST_ORDER.indexOf(a.status)-ST_ORDER.indexOf(b.status)||a.id.localeCompare(b.id));
   const R=x=>x.result||{}, num=(x,k)=>R(x)[k]&&R(x)[k].mean;
-  const why=x=>{ const g=R(x).gates; if(x.status==="data_wait") return `데이터 대기: ${(x.missing||[]).join(", ")}`;
+  const why=x=>{ const g=R(x).gates; if(x.status==="data_wait") return `데이터 대기: ${(x.missing||[]).join(", ")}${x.note?" — "+esc(x.note):""}`;
     if(x.status==="hold") return `표본 부족 (개발 ${W(R(x).trades&&R(x).trades.dev)}건 · 검증 ${W(R(x).trades&&R(x).trades.val)}건)`;
     if(x.fail_gate&&g&&g[x.fail_gate]){const k=G.find(k=>k.id===x.fail_gate)||{}; return `${esc(x.fail_gate)} ${esc(k.name||"")}에서 탈락 — ${esc(g[x.fail_gate].why)}`;}
     return x.status==="passed"?"V1~V7 통과":"—"; };
@@ -905,14 +945,14 @@ function hypTab(){
     {h:"연도별 무작위 대비", core:false, v:x=>(R(x).years||[]).map(y=>`'${y.year.slice(2)} ${PP(y.excess)}`).join(" · ")||"—"},
     {h:"등록", core:false, v:x=>`${esc(x.registered)} · 해시 ${esc(x.hash)}`},
   ], rows, {rowCls:x=>x.status==="ready"||x.status==="live"?"rowchamp":""});
-  const legend=`<div class="card flow">${["registered","data_wait","checking","failed","hold","passed","final","testing","ready","live","live_warn"].map(k=>`<span class="st ${ST_CLS[k]||""}">${esc(L[k]||k)}</span> ${esc(ST_DESC[k])}`).join("<br>")}
+  const legend=`<div class="card flow">${["registered","data_wait","checking","failed","hold","passed","final","testing","ready","live","live_warn","retired"].map(k=>`<span class="st ${ST_CLS[k]||""}">${esc(L[k]||k)}</span> ${esc(ST_DESC[k])}`).join("<br>")}
     <p class="note" style="margin-top:10px">흐름: 등록 → 검증중 → ✅ 검증 통과 → 🔒 봉인 구간 1회 시험 → 🧪 테스트(실시간 가상 20거래일) → 🏁 실전 대기 → <b>사용자가 결정하면</b> 🟢 실전. 어느 단계든 기준에 못 미치면 ❌ 실패로 끝납니다.</p></div>`;
   const gl=`<div class="card flow">${G.map(k=>`<b>${esc(k.id)} ${esc(k.name)}</b> — ${esc(k.desc)}`).join("<br>")}
     <p class="note" style="margin-top:10px">● 통과 · ✕ 탈락 · ○ 아직. 기간: 개발 2021~2023 · 검증 2024~2025.6 · 봉인 ${ds(B.periods.seal_start)}~(가설마다 한 번만 연다). 비용 0.25%·슬리피지 0.1% 반영. '무작위 대비'는 같은 날 같은 자격 종목 전체 평균과의 차이입니다.</p></div>`;
   const rp=B.repro&&B.repro.rows?`<p class="note">시험장 점검(${esc(B.repro.date)}): 기존 규칙을 전 기간으로 다시 계산해 장기 검증과 대조 — ${B.repro.rows.map(r=>`${esc(r.id)} ${r.same?"일치":"불일치"}(${P(r.mine.mean)} / ${P(r.ref.mean)})`).join(" · ")}</p>`:"";
   return sec(`조건식 재설계 일정 <span class="muted h2s">기준 ${ds(B.asof)} · 계산 ${esc(B.generated)}</span>`, ms)
-    + sec("상태 요약", chips)
-    + sec("가설 현황판", tbl + rp, "가설마다 상태 하나를 자동으로 판정합니다. 행을 누르면 논리·판정 이유·관문 상세가 펼쳐집니다. '비교 기준'은 지금 운영 중인 종가배팅 규칙을 같은 자로 잰 것입니다.")
+    + sec("상태 요약", chips) + liveSec + testSec
+    + sec("🔬 검증 단계 가설", tbl + rp, "테스트·실전으로 넘어가지 않은 가설입니다. 가설마다 상태 하나를 자동으로 판정합니다. 행을 누르면 논리·판정 이유·관문 상세가 펼쳐집니다. '비교 기준'은 지금 운영 중인 종가배팅 규칙을 같은 자로 잰 것입니다.")
     + sec("상태 설명", legend) + sec("관문 8개", gl);
 }
 /* ───── 화면 ───── */
