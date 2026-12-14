@@ -133,12 +133,26 @@ td.up,td.down{font-weight:600}
   .tabbar [role=tab]:hover{color:var(--ink)}
   .tabbar [role=tab][aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12),0 1px 6px rgba(0,0,0,.08)}
   .tabbar .ts{display:none}
-  .lxrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .lx{padding:4px 2px}.lxn{font-size:13px;color:var(--muted);font-weight:600}
-  .lxv{font-size:26px;font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.25}
-  .lxc{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.wxb{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:600}.wxb .wxi{margin-right:3px}
-  .lxs{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
-  @media (max-width:420px){ .lxv{font-size:22px} }
+  /* 시장 날씨 칸(2026-12-14 재설계): 시장마다 한 장의 타일 = 지금 지수(실시간) / 어제 마감 날씨 / 투매선까지 */
+  .mkrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .mk{border:1px solid var(--rule);border-radius:14px;padding:14px 14px 12px;background:var(--card);display:flex;flex-direction:column;gap:10px;min-width:0}
+  .mkh{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .mkn{font-size:15px;font-weight:700}
+  .live{font-size:11.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .live i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-right:4px;vertical-align:1px}
+  .live.on i{background:#1FA463;box-shadow:0 0 0 3px rgba(31,164,99,.18)}.live.warn{color:#C77700}.live.warn i{background:#E89B0C}
+  .mkv{font-size:28px;font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15}
+  .mkc{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:2px}
+  .mks{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:4px}
+  .mkz{border-top:1px solid var(--rule);padding-top:10px}
+  .mkl{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.02em;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}
+  .mkw{font-size:15px;font-weight:700}.mkw .wxi{font-size:20px;margin-right:6px;vertical-align:-2px}
+  .mkd{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
+  .mkt{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;font-size:13px}
+  .mkb{margin-top:auto}.mkt b{font-size:14px}.mkt .near{color:#C77700}
+  .mks.hl{display:flex;flex-wrap:wrap;column-gap:8px}.mks.hl span{white-space:nowrap}
+  .mkfoot{margin-top:12px;padding:0 4px;display:flex;flex-direction:column;gap:6px}
+  @media (max-width:420px){ .mk{padding:12px 11px 10px} .mkv{font-size:22px} .mkc{font-size:13px} .mkw{font-size:14px} .mkrow{gap:8px} }
   @media (max-width:760px){ .tabbar{grid-template-columns:repeat(5,minmax(0,1fr))} .tabbar [role=tab]{font-size:13.5px;padding:8px 1px} }
   .tabbar [role=tab]:focus-visible{outline:2px solid var(--fall);outline-offset:2px}
   [role=tabpanel]:focus{outline:none}
@@ -943,20 +957,28 @@ let LIVE=null, LIVE_ERR=false, LIVE_ON=false;
 function kstNow(){ const d=new Date(Date.now()+9*3600e3); return {wd:d.getUTCDay(), hm:d.getUTCHours()*100+d.getUTCMinutes(), ymd:d.toISOString().slice(0,10).replace(/-/g,"")}; }
 function marketOpen(){ const k=kstNow(); return k.wd>=1&&k.wd<=5&&k.hm>=855&&k.hm<=1540; }
 function liveIdxHTML(){
-  const t=((D.lab_board||{}).weather||{}).today||{};
-  const wxOf=m=>t[m]?`<span class="wxb"><span class="wxi">${esc(t[m].icon)}</span>${esc(t[m].name)}</span>`:"";
-  if(!LIVE) return `<div class="lxrow">${["KOSPI","KOSDAQ"].map(m=>`<div class="lx"><div class="lxn">${m==="KOSPI"?"코스피":"코스닥"} ${wxOf(m)}</div><div class="lxs">${LIVE_ERR?"실시간 지수 연결 전":"지수 불러오는 중…"}</div></div>`).join("")}</div>`;
-  const k=kstNow(), today=LIVE.date===k.ymd, f2=v=>v==null?"—":Number(v).toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2});
-  const ageMin=(Date.now()-new Date(LIVE.time.replace(" ","T")+"+09:00").getTime())/60000;
-  const stale=marketOpen()&&today&&ageMin>3;
-  const one=m=>{const x=LIVE[m]; if(!x) return ""; const c=x.chg>0?"up":x.chg<0?"down":"zero", ar=x.chg>0?"▲":x.chg<0?"▼":"–";
-    const ln=x.line?`<div class="lxs">투매선 ${f2(x.line)} <span class="muted">(${P((x.line/x.cur-1)*100,1)})</span></div>`:"";
-    return `<div class="lx"><div class="lxn">${m==="KOSPI"?"코스피":"코스닥"} ${wxOf(m)}</div><div class="lxv ${c}">${f2(x.cur)}</div>
-      <div class="lxc ${c}">${ar} ${f2(Math.abs(x.chg))} (${x.pct>0?"+":""}${Number(x.pct).toFixed(2)}%)</div>
-      <div class="lxs">고 ${f2(x.high)} · 저 ${f2(x.low)}</div>${ln}</div>`;};
-  const st=!today?`${ds(LIVE.date)} 마감 값`:LIVE.session==="open"&&marketOpen()?`${LIVE.time.slice(11,16)} 기준 · 장중 30초마다 다시 읽음`:`${LIVE.time.slice(11,16)} 기준 · 장 마감`;
-  return `<div class="lxrow">${one("KOSPI")}${one("KOSDAQ")}</div>
-    <p class="note" style="margin:8px 0 0">지수: ${stale?"⚠ 서버 갱신이 "+Math.round(ageMin)+"분째 멈춤 · ":""}${st} (키움, 서버 1분마다). 투매선 = 오늘 종가가 이 아래면 폭락·투매일. 날씨는 어제 마감 기준.</p>`;
+  const Wb=(D.lab_board||{}).weather||{}, t=Wb.today||{}, desc=Wb.desc||{};
+  const k=kstNow(), f2=v=>v==null?"—":Number(v).toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const today=LIVE&&LIVE.date===k.ymd, open=today&&LIVE.session==="open"&&marketOpen();
+  const ageMin=LIVE?(Date.now()-new Date(LIVE.time.replace(" ","T")+"+09:00").getTime())/60000:0;
+  const stale=open&&ageMin>3;
+  const badge=!LIVE?`<span class="live">${LIVE_ERR?"연결 전":"불러오는 중"}</span>`
+    :stale?`<span class="live warn"><i></i>${Math.round(ageMin)}분째 멈춤</span>`
+    :open?`<span class="live on"><i></i>실시간 ${LIVE.time.slice(11,16)}</span>`
+    :`<span class="live"><i></i>${today?"장 마감 "+LIVE.time.slice(11,16):ds(LIVE.date)+" 마감"}</span>`;
+  const tile=m=>{
+    const nm=m==="KOSPI"?"코스피":"코스닥", x=LIVE&&LIVE[m], w=t[m];
+    let idx=`<div class="mks">${LIVE_ERR?"지수를 아직 못 받았습니다":"지수 불러오는 중…"}</div>`, line="";
+    if(x){ const c=x.chg>0?"up":x.chg<0?"down":"zero", ar=x.chg>0?"▲":x.chg<0?"▼":"–";
+      idx=`<div class="mkv ${c}">${f2(x.cur)}</div><div class="mkc ${c}">${ar} ${f2(Math.abs(x.chg))} · ${x.pct>0?"+":""}${Number(x.pct).toFixed(2)}%</div>
+        <div class="mks hl"><span>고 ${f2(x.high)}</span><span>저 ${f2(x.low)}</span></div>`;
+      if(x.line){ const gap=(x.line/x.cur-1)*100;
+        line=`<div class="mkz mkb"><div class="mkl"><span>투매선까지</span></div><div class="mkt"><span>${f2(x.line)}</span><b class="${gap>-3?"near":""}">${gap.toFixed(1)}%</b></div></div>`; } }
+    const wx=w?`<div class="mkz"><div class="mkl"><span>날씨</span><span>${md(w.date)} 마감 기준</span></div>
+        <div class="mkw"><span class="wxi">${esc(w.icon)}</span>${esc(w.name)}</div><div class="mkd">${esc(desc[w.code]||"")}</div></div>`:"";
+    return `<div class="mk"><div class="mkh"><span class="mkn">${nm}</span>${badge}</div><div>${idx}</div>${wx}${line}</div>`;
+  };
+  return `<div class="mkrow">${tile("KOSPI")}${tile("KOSDAQ")}</div>`;
 }
 async function pollLive(){
   try{ const r=await fetch(LIVE_URL+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status); LIVE=await r.json(); LIVE_ERR=false; }
@@ -978,8 +1000,12 @@ function sumTab(){
   const t=(B.weather&&B.weather.today)||{};
   const models=hy.filter(x=>["testing","ready","live","live_warn"].includes(x.status));
   const fit=x=>{const w=(x.result&&x.result.spec)||x.spec||{}; return w.when?w.when.some(c=>t.KOSPI&&t.KOSPI.code===c||t.KOSDAQ&&t.KOSDAQ.code===c):true;};
-  const weather=sec(`오늘 시장 날씨 · 지수 <span class="muted h2s">실시간</span>`, `<div class="card"><div id="liveidx">${liveIdxHTML()}</div>
-    <p class="note" style="margin:8px 0 0">${models.length?`이 날씨에 맞는 모델: ${models.filter(fit).map(x=>esc(x.id)).join(", ")||"없음"}`:"검증을 통과한 모델이 아직 없어, 날씨에 맞춰 쓸 공식이 없습니다."}</p></div>`);
+  const order=(B.weather&&B.weather.order)||[];
+  const defs=order.map(c=>`<tr><td class="l">${esc(B.weather.icon[c])} <b>${esc(B.weather.name[c])}</b></td><td class="l">${esc(B.weather.desc[c])}</td></tr>`).join("");
+  const weather=sec(`오늘 시장 날씨`, `<div><div id="liveidx">${liveIdxHTML()}</div>
+    <div class="mkfoot"><p class="note" style="margin:0">${models.length?`이 날씨에 맞는 모델: <b>${models.filter(fit).map(x=>esc(x.id)).join(", ")||"없음"}</b>`:"검증을 통과한 모델이 아직 없어, 날씨에 맞춰 쓸 공식이 없습니다."}</p>
+    <details><summary class="note">읽는 법 · 날씨 6개 정의</summary><p class="note">지수 = 키움 값을 서버가 장중 1분마다 받아 올림(화면은 30초마다 다시 읽음). 날씨 = 전날 지수 마감으로 정한 시장 국면 — 가설의 '언제 들어가나'가 이걸로 정해집니다. 투매선 = 오늘 종가가 이 아래면 폭락·투매일(3% 안으로 다가오면 주황).</p>
+    <table class="tbl"><tbody>${defs}</tbody></table></details></div></div>`);
   // 오늘 신호
   const picks=Wt.filter(w=>w.new);
   const pickRow=w=>`<tr><td class="l"><b>${esc(w.name)}</b> <span class="muted">${esc(w.code)}</span><br><span class="muted" style="font-size:12px">${esc(w.model)} ${w.mode==="live"?"🟢":"🧪"}</span></td><td>${W(w.entry)}</td><td class="l" style="font-size:12.5px">${(w.targets||[]).map(t=>`+${t.pct}% ${W(t.price)}`).join("<br>")||"—"}</td><td>${md(w.expire)}</td></tr>`;
