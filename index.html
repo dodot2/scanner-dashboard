@@ -133,6 +133,12 @@ td.up,td.down{font-weight:600}
   .tabbar [role=tab]:hover{color:var(--ink)}
   .tabbar [role=tab][aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12),0 1px 6px rgba(0,0,0,.08)}
   .tabbar .ts{display:none}
+  .lxrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .lx{padding:4px 2px}.lxn{font-size:13px;color:var(--muted);font-weight:600}
+  .lxv{font-size:26px;font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.25}
+  .lxc{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.wxb{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:600}.wxb .wxi{margin-right:3px}
+  .lxs{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
+  @media (max-width:420px){ .lxv{font-size:22px} }
   @media (max-width:760px){ .tabbar{grid-template-columns:repeat(5,minmax(0,1fr))} .tabbar [role=tab]{font-size:13.5px;padding:8px 1px} }
   .tabbar [role=tab]:focus-visible{outline:2px solid var(--fall);outline-offset:2px}
   [role=tabpanel]:focus{outline:none}
@@ -225,7 +231,7 @@ const PP = n => nz(n) ? "—" : (n>0?"+":n<0?"−":"") + Math.abs(Number(n)).toF
 const PP3 = n => nz(n) ? "—" : (n>0?"+":n<0?"−":"") + Math.abs(Number(n)).toFixed(3);
 const T = v => nz(v) ? "—" : v;
 const NAME = {a:"기존 방식", b:"새 방식", c:"5일 홀딩"};
-const TABS = [["sum","요약"],["today","오늘"],["closebet","종가배팅","종가"],["swing","스윙"],["danta","단타"],["ext","외부 추천","외부"],["perf","성적"],["hyp","가설 검증","검증"],["lab","연구실"],["log","기록"]];
+const TABS = [["sum","요약"],["today","오늘"],["danta","단타"],["closebet","종가배팅","종가"],["swing","스윙"],["ext","외부 추천","외부"],["perf","성적"],["hyp","가설 검증","검증"],["lab","연구실"],["log","기록"]];
 const LABEL={gapfail:"갭상 후 밀림 제한",basic:"기본 자격",trend252:"52주 고점 근접",trend20:"20일 고점 근접",volume:"거래량 급증",bullish:"양봉",tail:"윗꼬리 짧음",change:"등락률 범위"};
 const yamlOf = set => { const g={}; Object.entries(set).forEach(([k,v])=>{const [a,b]=k.split("."); (g[a]=g[a]||[]).push(`  ${b}: ${v}`);}); return Object.entries(g).map(([a,l])=>`${a}:\n${l.join("\n")}`).join("\n"); };
 const fmtV = v => (typeof v==="number" && Math.abs(v)>=1e8) ? (v/1e8).toLocaleString("ko-KR")+"억" : v;
@@ -930,6 +936,35 @@ function scenMap(B){
     <p class="note" style="margin-top:8px">숫자 = 그 날씨에 들어간 거래의 무작위 대비 초과수익(%p), 작은 숫자 = 거래 수. +1%p 이상 빨강(좋음) · −1%p 이하 파랑(나쁨). 개발+검증 구간만(봉인 구간 제외). 칸에 마우스를 올리면 평균 수익·t값.</p>
     <p class="note">⚠ 이 표에서 좋아 보이는 칸을 골라 새 가설을 만들면 '결과를 보고 찾은 것'이 됩니다. 그런 가설은 V9(안 본 구간 2008~2020 확인)를 반드시 통과해야 합니다.</p></div>`);
 }
+/* ───── 실시간 지수(2026-12-14) — 서버가 장중 1분마다 키움 ka20001로 코스피·코스닥을 받아 공개 저장소 dodot2/live-index에 올린다.
+   화면은 장중 30초마다 그 파일을 다시 읽는다(키 없음·공개 값만). 투매선 = 오늘 종가가 이 아래면 폭락·투매(R8 G2·Gz) */
+const LIVE_URL="https://raw.githubusercontent.com/dodot2/live-index/main/index.json";
+let LIVE=null, LIVE_ERR=false, LIVE_ON=false;
+function kstNow(){ const d=new Date(Date.now()+9*3600e3); return {wd:d.getUTCDay(), hm:d.getUTCHours()*100+d.getUTCMinutes(), ymd:d.toISOString().slice(0,10).replace(/-/g,"")}; }
+function marketOpen(){ const k=kstNow(); return k.wd>=1&&k.wd<=5&&k.hm>=855&&k.hm<=1540; }
+function liveIdxHTML(){
+  const t=((D.lab_board||{}).weather||{}).today||{};
+  const wxOf=m=>t[m]?`<span class="wxb"><span class="wxi">${esc(t[m].icon)}</span>${esc(t[m].name)}</span>`:"";
+  if(!LIVE) return `<div class="lxrow">${["KOSPI","KOSDAQ"].map(m=>`<div class="lx"><div class="lxn">${m==="KOSPI"?"코스피":"코스닥"} ${wxOf(m)}</div><div class="lxs">${LIVE_ERR?"실시간 지수 연결 전":"지수 불러오는 중…"}</div></div>`).join("")}</div>`;
+  const k=kstNow(), today=LIVE.date===k.ymd, f2=v=>v==null?"—":Number(v).toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const ageMin=(Date.now()-new Date(LIVE.time.replace(" ","T")+"+09:00").getTime())/60000;
+  const stale=marketOpen()&&today&&ageMin>3;
+  const one=m=>{const x=LIVE[m]; if(!x) return ""; const c=x.chg>0?"up":x.chg<0?"down":"zero", ar=x.chg>0?"▲":x.chg<0?"▼":"–";
+    const ln=x.line?`<div class="lxs">투매선 ${f2(x.line)} <span class="muted">(${P((x.line/x.cur-1)*100,1)})</span></div>`:"";
+    return `<div class="lx"><div class="lxn">${m==="KOSPI"?"코스피":"코스닥"} ${wxOf(m)}</div><div class="lxv ${c}">${f2(x.cur)}</div>
+      <div class="lxc ${c}">${ar} ${f2(Math.abs(x.chg))} (${x.pct>0?"+":""}${Number(x.pct).toFixed(2)}%)</div>
+      <div class="lxs">고 ${f2(x.high)} · 저 ${f2(x.low)}</div>${ln}</div>`;};
+  const st=!today?`${ds(LIVE.date)} 마감 값`:LIVE.session==="open"&&marketOpen()?`${LIVE.time.slice(11,16)} 기준 · 장중 30초마다 다시 읽음`:`${LIVE.time.slice(11,16)} 기준 · 장 마감`;
+  return `<div class="lxrow">${one("KOSPI")}${one("KOSDAQ")}</div>
+    <p class="note" style="margin:8px 0 0">지수: ${stale?"⚠ 서버 갱신이 "+Math.round(ageMin)+"분째 멈춤 · ":""}${st} (키움, 서버 1분마다). 투매선 = 오늘 종가가 이 아래면 폭락·투매일. 날씨는 어제 마감 기준.</p>`;
+}
+async function pollLive(){
+  try{ const r=await fetch(LIVE_URL+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status); LIVE=await r.json(); LIVE_ERR=false; }
+  catch(e){ LIVE_ERR=true; }
+  const el=document.getElementById("liveidx"); if(el) el.innerHTML=liveIdxHTML();
+}
+function startLive(){ if(LIVE_ON) return; LIVE_ON=true; pollLive(); setInterval(()=>{ if(!document.hidden&&marketOpen()) pollLive(); },30000);
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) pollLive(); }); }
 function sumTab(){
   const B=D.lab_board||{}, Wt=B.watch||[], AL=(B.alerts&&B.alerts.items)||[], hy=B.hyps||[];
   const asof=B.asof||"";
@@ -941,10 +976,9 @@ function sumTab(){
       <p class="note" style="margin:8px 0 0">빨강 = 오늘 장중 감시가 보낸 알림(텔레그램으로 바로 감) · 주황 = 어제 종가 기준 정리일·목표 3% 안. 모델 규칙에 닿았다는 뜻이고, 주문은 직접 판단하십니다.</p></div></section>`:"";
   // 날씨
   const t=(B.weather&&B.weather.today)||{};
-  const wx=["KOSPI","KOSDAQ"].map(m=>t[m]?`<div class="wx"><span class="wxi">${esc(t[m].icon)}</span><b>${m==="KOSPI"?"코스피":"코스닥"}</b> ${esc(t[m].name)}</div>`:"").join("");
   const models=hy.filter(x=>["testing","ready","live","live_warn"].includes(x.status));
   const fit=x=>{const w=(x.result&&x.result.spec)||x.spec||{}; return w.when?w.when.some(c=>t.KOSPI&&t.KOSPI.code===c||t.KOSDAQ&&t.KOSDAQ.code===c):true;};
-  const weather=sec(`오늘 시장 날씨 <span class="muted h2s">${ds(asof||"00000000")} 마감 기준</span>`, `<div class="card"><div class="wxrow">${wx||"—"}</div>
+  const weather=sec(`오늘 시장 날씨 · 지수 <span class="muted h2s">실시간</span>`, `<div class="card"><div id="liveidx">${liveIdxHTML()}</div>
     <p class="note" style="margin:8px 0 0">${models.length?`이 날씨에 맞는 모델: ${models.filter(fit).map(x=>esc(x.id)).join(", ")||"없음"}`:"검증을 통과한 모델이 아직 없어, 날씨에 맞춰 쓸 공식이 없습니다."}</p></div>`);
   // 오늘 신호
   const picks=Wt.filter(w=>w.new);
@@ -1064,6 +1098,7 @@ function render(){
     <div class="tabwrap"><nav class="tabbar" role="tablist" aria-label="대시보드 탭">${TABS.map(([id,nm,sh])=>`<button role="tab" id="t-${id}" aria-controls="p-${id}" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}"${sh?` aria-label="${nm}"`:""}>${sh?`<span class="tl">${nm}</span><span class="ts">${sh}</span>`:nm}</button>`).join("")}</nav></div>
     ${TABS.map(([id])=>`<div role="tabpanel" id="p-${id}" aria-labelledby="t-${id}" tabindex="0"${tab===id?"":" hidden"}>${panels[id]}</div>`).join("")}`;
   wire();
+  startLive();
 }
 function selectTab(id, focus){
   if(!TABS.some(t=>t[0]===id)) id="sum";
