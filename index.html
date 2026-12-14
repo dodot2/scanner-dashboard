@@ -105,7 +105,12 @@
   .flow{font-size:13px;line-height:1.9}
   .mdl{margin-bottom:14px}.mdl h3{font-size:15px;margin:0 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .mdl .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
-  .mdl .kpi>div{border:1px solid var(--rule);border-radius:8px;padding:8px 10px;min-width:0}.mdl .kpi .k{font-size:12px;color:var(--muted)}.mdl .kpi .v{font-size:17px;font-weight:600}
+  .wwe{display:grid;gap:4px;margin:6px 0 0;font-size:13px}.wwe div{display:grid;grid-template-columns:78px 1fr;gap:6px}.wwe b{color:var(--muted,#666);font-weight:600}
+.wxrow{display:flex;flex-wrap:wrap;gap:18px}.wx{font-size:15px}.wxi{font-size:22px;margin-right:6px;vertical-align:-3px}
+td.up,td.down{font-weight:600}
+.smap td,.smap th{white-space:nowrap;padding:6px 5px;font-size:12.5px;text-align:center}.smap th{font-size:11.5px;line-height:1.3}.smap td.l{text-align:left}
+@media (max-width:620px){.smap .smn{display:none}.smap td,.smap th{padding:6px 3px;font-size:12px}}
+.mdl .kpi>div{border:1px solid var(--rule);border-radius:8px;padding:8px 10px;min-width:0}.mdl .kpi .k{font-size:12px;color:var(--muted)}.mdl .kpi .v{font-size:17px;font-weight:600}
   .mdl .call{border:1px solid #2DA44E;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13.5px}
   .mdl .mt{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.mdl .mt td,.mdl .mt th{padding:5px 6px;border-bottom:1px solid var(--rule);text-align:right}.mdl .mt .l{text-align:left}
   .bdg{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;border:1px solid var(--rule);color:var(--muted)}
@@ -894,9 +899,33 @@ function kpis(f,p5){ return `<div class="kpi">
     <div><div class="k">평균 (날짜별 바구니)</div><div class="v ${cls(f.basket_mean)}">${P(f.basket_mean)}</div><div class="k">승률 ${nz(f.win)?"—":f.win+"%"}</div></div>
     <div><div class="k">누적 손익 (종목당 100만원)</div><div class="v ${cls(f.pnl_krw)}">${W(f.pnl_krw)}원</div></div>
     <div><div class="k">합격·경고선 (최근 20일)</div><div class="v">${P(p5)}</div><div class="k">최근 20일 ${P(f.last20)}</div></div></div>`; }
+function wwe(x){
+  return `<div class="wwe"><div><b>언제</b>${esc(x.when||"언제나")}</div><div><b>무엇을</b>${esc(x.what||x.logic)}</div><div><b>어떻게 파나</b>${esc(x.exit||x.hold)}</div></div>`;
+}
+function weatherSec(B){
+  const W_=B.weather; if(!W_) return "";
+  const t=W_.today||{}, sh=W_.share||{};
+  const now=["KOSPI","KOSDAQ"].map(m=>t[m]?`<div class="wx"><span class="wxi">${esc(t[m].icon)}</span><b>${m==="KOSPI"?"코스피":"코스닥"}</b> ${esc(t[m].name)}<span class="muted"> · ${ds(t[m].date)} 마감 기준</span></div>`:"").join("");
+  const defs=(W_.order||[]).map(k=>`<tr><td class="l">${esc(W_.icon[k])} <b>${esc(W_.name[k])}</b></td><td class="l">${esc(W_.desc[k])}</td><td>${sh.KOSPI?esc(sh.KOSPI[k])+"%":"—"}</td><td>${sh.KOSDAQ?esc(sh.KOSDAQ[k])+"%":"—"}</td></tr>`).join("");
+  return sec("오늘 시장 날씨", `<div class="card"><div class="wxrow">${now}</div>
+    <p class="note" style="margin:8px 0 0">'언제 들어가나'는 이 날씨로 정합니다. 날씨별 공식은 그 날씨인 날에만 신호를 냅니다.</p>
+    <details style="margin-top:8px"><summary>날씨 6개 정의 · 과거 비율(${ds(B.data_start||"20210104")}~2025.6)</summary>
+    <table class="tbl"><thead><tr><th class="l">날씨</th><th class="l">기준(그날 지수 마감)</th><th>코스피</th><th>코스닥</th></tr></thead><tbody>${defs}</tbody></table></details></div>`);
+}
+function scenMap(B){
+  const W_=B.weather; if(!W_) return "";
+  const O=W_.order, rows=B.hyps.filter(x=>x.result&&x.result.scen&&Object.keys(x.result.scen).length);
+  if(!rows.length) return "";
+  const cell=c=>{ if(!c) return `<td class="muted">—</td>`; const v=c.excess; const k=v==null?"":v>=1?"up":v<=-1?"down":"";
+    return `<td class="${k}" title="평균 ${c.mean}% · 거래 ${c.n}건 · ${c.days}일 · t ${c.t}">${v==null?"—":(v>0?"+":"")+v.toFixed(1)}<br><span class="muted" style="font-size:10.5px;font-weight:400">${W(c.n)}건</span></td>`; };
+  return sec("날씨별 성적 — 언제 통하나", `<div class="card" style="overflow-x:auto"><table class="smap"><thead><tr><th class="l">가설</th>${O.map(k=>`<th>${esc(W_.icon[k])}<br>${esc(W_.name[k])}</th>`).join("")}</tr></thead><tbody>
+    ${rows.map(x=>`<tr><td class="l" title="${esc(x.name)}"><b>${esc(x.id)}</b><span class="smn"> ${esc(x.name)}</span></td>${O.map(k=>cell(x.result.scen[k])).join("")}</tr>`).join("")}</tbody></table>
+    <p class="note" style="margin-top:8px">숫자 = 그 날씨에 들어간 거래의 무작위 대비 초과수익(%p), 작은 숫자 = 거래 수. +1%p 이상 빨강(좋음) · −1%p 이하 파랑(나쁨). 개발+검증 구간만(봉인 구간 제외). 칸에 마우스를 올리면 평균 수익·t값.</p>
+    <p class="note">⚠ 이 표에서 좋아 보이는 칸을 골라 새 가설을 만들면 '결과를 보고 찾은 것'이 됩니다. 그런 가설은 V9(안 본 구간 2008~2020 확인)를 반드시 통과해야 합니다.</p></div>`);
+}
 function modelCard(x,L,mode){
   const t=x.track||{}, f=(mode==="live"?t.live:t.test)||{}, p5=t.p5_20;
-  let h=`<div class="card mdl"><h3>${esc(x.id)} ${esc(x.name)} ${stBadge(x,L)}</h3><p class="note" style="margin:0">${esc(x.logic)} · 보유 ${esc(x.hold)}</p>`;
+  let h=`<div class="card mdl"><h3>${esc(x.id)} ${esc(x.name)} ${stBadge(x,L)}</h3>${wwe(x)}`;
   if(mode==="test"){
     h+=`<p class="note" style="margin:8px 0 0">테스트 시작 ${ds(f.start||"00000000")} 다음 거래일부터 · 봉인 시험 ${P(x.seal&&x.seal.seal&&x.seal.seal.mean)} (무작위 대비 ${PP(x.seal&&x.seal.excess_seal&&x.seal.excess_seal.mean)}%p)</p>`
       + pbar("거래일",f.days,20,`${W(f.days)} / 20일${f.days>=20&&f.trades<10?" · 거래 10건까지 최대 40일":""}`) + pbar("끝난 거래",f.trades,10,`${W(f.trades)} / 10건`);
@@ -926,19 +955,22 @@ function hypTab(){
   const rows=[...B.hyps].filter(x=>!TRACK.includes(x.status)).sort((a,b)=>(a.family==="R")-(b.family==="R")||ST_ORDER.indexOf(a.status)-ST_ORDER.indexOf(b.status)||a.id.localeCompare(b.id));
   const R=x=>x.result||{}, num=(x,k)=>R(x)[k]&&R(x)[k].mean;
   const why=x=>{ const g=R(x).gates; if(x.status==="data_wait") return `데이터 대기: ${(x.missing||[]).join(", ")}${x.note?" — "+esc(x.note):""}`;
-    if(x.status==="hold") return `표본 부족 (개발 ${W(R(x).trades&&R(x).trades.dev)}건 · 검증 ${W(R(x).trades&&R(x).trades.val)}건)`;
+    if(x.status==="hold") return R(x).track==="regime"&&R(x).episodes?`표본 부족 — 에피소드 ${W(R(x).episodes.n)}회(개발 ${W(R(x).episodes.dev)} · 검증 ${W(R(x).episodes.val)}), 기준 15회(개발 10회) · 2008~ 일봉이 들어오면 다시 판정`
+      :`표본 부족 (개발 ${W(R(x).trades&&R(x).trades.dev)}건 · 검증 ${W(R(x).trades&&R(x).trades.val)}건)`;
     if(x.fail_gate&&g&&g[x.fail_gate]){const k=G.find(k=>k.id===x.fail_gate)||{}; return `${esc(x.fail_gate)} ${esc(k.name||"")}에서 탈락 — ${esc(g[x.fail_gate].why)}`;}
     return x.status==="passed"?"V1~V7 통과":"—"; };
   const tbl=rtable([
-    {h:"가설", l:true, v:x=>`<b>${esc(x.id)}</b> ${esc(x.name)}${x.family==="R"?' <span class="muted">· 비교 기준</span>':""}`},
+    {h:"가설", l:true, v:x=>`<b>${esc(x.id)}</b> ${esc(x.name)}${x.family==="R"?' <span class="muted">· 비교 기준</span>':""}${x.track_type==="regime"?' <span class="st wait" style="font-size:11px">국면형</span>':""}`},
+    {h:"언제", l:true, v:x=>esc(x.when||"언제나")},
     {h:"상태", v:x=>stBadge(x,L)},
     {h:"관문 V1~V8", v:x=>gateDots(x,G)},
     {h:"개발", v:x=>P(num(x,"dev")), c:x=>cls(num(x,"dev"))},
     {h:"검증", v:x=>P(num(x,"val")), c:x=>cls(num(x,"val"))},
     {h:"무작위 대비", v:x=>nz(num(x,"excess"))?"—":PP(num(x,"excess"))+"%p", c:x=>cls(num(x,"excess"))},
     {h:"판정 이유", core:false, v:x=>why(x)},
-    {h:"논리", core:false, v:x=>esc(x.logic)},
-    {h:"보유", core:false, v:x=>esc(x.hold)},
+    {h:"무엇을 사나", core:false, v:x=>esc(x.what||x.logic)},
+    {h:"어떻게 파나", core:false, v:x=>esc(x.exit||x.hold)},
+    {h:"에피소드", core:false, v:x=>R(x).episodes&&R(x).track==="regime"?(R(x).episodes.list||[]).map(e=>`${md(e.start)}${e.start.slice(0,4)!==String(new Date().getFullYear())?"'"+e.start.slice(2,4):""} ${P(e.mean)}`).join(" · "):"—"},
     {h:"데이터", core:false, v:x=>esc((x.needs||[]).join(" · "))},
     {h:"거래 수", core:false, v:x=>R(x).trades?`개발 ${W(R(x).trades.dev)} · 검증 ${W(R(x).trades.val)}`:"—"},
     {h:"관문 상세", core:false, v:x=>R(x).gates?Object.entries(R(x).gates).map(([k,g])=>`${g.pass?"●":"✕"} ${esc(k)} ${esc(g.why)}`).join("<br>"):"—"},
@@ -947,13 +979,15 @@ function hypTab(){
   ], rows, {rowCls:x=>x.status==="ready"||x.status==="live"?"rowchamp":""});
   const legend=`<div class="card flow">${["registered","data_wait","checking","failed","hold","passed","final","testing","ready","live","live_warn","retired"].map(k=>`<span class="st ${ST_CLS[k]||""}">${esc(L[k]||k)}</span> ${esc(ST_DESC[k])}`).join("<br>")}
     <p class="note" style="margin-top:10px">흐름: 등록 → 검증중 → ✅ 검증 통과 → 🔒 봉인 구간 1회 시험 → 🧪 테스트(실시간 가상 20거래일) → 🏁 실전 대기 → <b>사용자가 결정하면</b> 🟢 실전. 어느 단계든 기준에 못 미치면 ❌ 실패로 끝납니다.</p></div>`;
-  const gl=`<div class="card flow">${G.map(k=>`<b>${esc(k.id)} ${esc(k.name)}</b> — ${esc(k.desc)}`).join("<br>")}
-    <p class="note" style="margin-top:10px">● 통과 · ✕ 탈락 · ○ 아직. 기간: 개발 2021~2023 · 검증 2024~2025.6 · 봉인 ${ds(B.periods.seal_start)}~(가설마다 한 번만 연다). 비용 0.25%·슬리피지 0.1% 반영. '무작위 대비'는 같은 날 같은 자격 종목 전체 평균과의 차이입니다.</p></div>`;
+  const RG=B.regime_gates||{};
+  const gl=`<div class="card flow">${G.map(k=>`<b>${esc(k.id)} ${esc(k.name)}</b> — ${esc(k.desc)}${RG[k.id]?`<br><span class="muted">　국면형: ${esc(RG[k.id])}</span>`:""}`).join("<br>")}
+    <p class="note" style="margin-top:10px">국면형 = 폭락장 반등처럼 1년에 몇 번만 신호가 나는 '날씨 공식'. 거래 수 대신 에피소드(10거래일 안에 이어진 신호 묶음)로 잽니다.</p>
+    <p class="note" style="margin-top:10px">● 통과 · ✕ 탈락 · ○ 아직. 기간: 개발 ${ds(B.periods.dev[0])}~2023 · 검증 2024~2025.6 · 봉인 ${ds(B.periods.seal_start)}~(가설마다 한 번만 연다). 비용 0.25%·슬리피지 0.1% 반영. '무작위 대비'는 같은 날 같은 자격 종목 전체 평균과의 차이입니다.</p></div>`;
   const rp=B.repro&&B.repro.rows?`<p class="note">시험장 점검(${esc(B.repro.date)}): 기존 규칙을 전 기간으로 다시 계산해 장기 검증과 대조 — ${B.repro.rows.map(r=>`${esc(r.id)} ${r.same?"일치":"불일치"}(${P(r.mine.mean)} / ${P(r.ref.mean)})`).join(" · ")}</p>`:"";
   return sec(`조건식 재설계 일정 <span class="muted h2s">기준 ${ds(B.asof)} · 계산 ${esc(B.generated)}</span>`, ms)
-    + sec("상태 요약", chips) + liveSec + testSec
+    + weatherSec(B) + sec("상태 요약", chips) + liveSec + testSec
     + sec("🔬 검증 단계 가설", tbl + rp, "테스트·실전으로 넘어가지 않은 가설입니다. 가설마다 상태 하나를 자동으로 판정합니다. 행을 누르면 논리·판정 이유·관문 상세가 펼쳐집니다. '비교 기준'은 지금 운영 중인 종가배팅 규칙을 같은 자로 잰 것입니다.")
-    + sec("상태 설명", legend) + sec("관문 8개", gl);
+    + scenMap(B) + sec("상태 설명", legend) + sec("관문 9개", gl);
 }
 /* ───── 화면 ───── */
 function render(){
