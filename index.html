@@ -1166,6 +1166,47 @@ function hypTab(){
     + scenMap(B) + sec("상태 설명", legend) + sec("관문 9개", gl);
 }
 const isDanta=x=>!!(x.spec&&x.spec.cat==="intraday");
+/* 단타 실시간 가상 기록(2026-12-16) — 등록 뒤 거래일부터 매일 그대로 돌린 결과. results/lab/daytrade.json → D.daytrade */
+const ud = v => nz(v)?"":(v>0?"up":v<0?"down":"zero");
+function dtLiveSec(){
+  const DT=D.daytrade;
+  if(!DT) return sec("실시간 가상 단타 기록", emptyCard("아직 기록이 없습니다.","서버가 매일 15:55에 그날 후보 1분봉을 받고, 16:10 분석이 등록된 단타 가설을 그날 그대로 돌려 여기에 쌓습니다."));
+  const M=DT.models||[], days=DT.days||[];
+  const head=`<div class="card flow"><b>무엇인가</b> 과거 시험이 아니라 <b>등록한 뒤의 실제 날짜</b>에 각 가설이 고른 종목을 09:10에 샀다고 보고 그날 안에 판 결과입니다(가상, 주문 없음). 과거 성적과 나란히 비교합니다.<br>
+    <b>규칙</b> ${esc(DT.rule||"")} · 한 건당 ${W(DT.krw_per_trade)}원.<br>
+    <b>기록 기간</b> ${days.length?`${ds(days[0])} ~ ${ds(days[days.length-1])} · ${days.length}거래일`:"아직 0일"} · 같은 날 후보 풀 전체 평균(비교 기준) <b class="${ud(DT.base&&DT.base.mean)}">${PP(DT.base&&DT.base.mean)}%</b>
+    ${days.length<20?`<br><span class="muted">⚠ ${days.length}거래일뿐 — 20거래일·건수 30 이상 쌓이기 전까지 숫자는 운에 크게 흔들립니다.</span>`:""}</div>`;
+  if(!M.length) return sec("실시간 가상 단타 기록", head);
+  const rows=[...M].sort((a,b)=>(b.pnl_krw||0)-(a.pnl_krw||0));
+  const tbl=rtable([
+    {h:"가설", l:1, v:r=>`<b>${esc(r.id)}</b> ${esc(r.name.replace(/^\[[^\]]*\]\s*/,""))}`},
+    {h:"건수", v:r=>`${r.trades}건 · ${r.signal_days}/${r.days}일`},
+    {h:"실시간 1건 평균", v:r=>`${PP(r.mean)}%`, c:r=>ud(r.mean)},
+    {h:"과거 시험 평균", v:r=>`${PP(r.back&&r.back.mean)}%`, c:r=>ud(r.back&&r.back.mean)},
+    {h:"가상 손익", v:r=>`${W(r.pnl_krw)}원`, c:r=>ud(r.pnl_krw)},
+    {h:"승률", core:false, v:r=>nz(r.win)?"—":`${r.win}%`},
+    {h:"비교 기준 대비", core:false, v:r=>`${PP(r.excess)}%p`, c:r=>ud(r.excess)},
+    {h:"과거 승률·건수", core:false, v:r=>r.back&&!nz(r.back.mean)?`${T(r.back.win)}% · ${T(r.back.n)}일`:"—"},
+    {h:"조건", core:false, l:1, v:r=>esc(r.logic)},
+    {h:"청산", core:false, l:1, v:r=>esc(r.hold)},
+    {h:"기록 시작", core:false, v:r=>ds(r.start)},
+  ], rows);
+  const COL=["var(--rise)","var(--fall)","#7a5cff","#e08a00","#0aa","#c0c","#888","#5a5","#a55","#55a","#aa5"];
+  const curve=lineChart(rows.filter(r=>r.curve&&r.curve.length).map((r,i)=>({label:r.id, color:COL[i%COL.length], points:r.curve, wide:i===0})), {label:"가설별 누적 가상 손익", fmt:v=>(v/1e4).toFixed(0)+"만"});
+  const last=DT.last, todayRows=rows.flatMap(r=>(r.list||[]).filter(x=>x[0]===last).map(x=>({id:r.id,x})));
+  const todayTbl=todayRows.length?rtable([
+    {h:"가설", v:r=>esc(r.id)}, {h:"종목", l:1, v:r=>`${esc(r.x[2])} <span class="muted">${esc(r.x[1])}</span>`},
+    {h:"진입가(09:10)", v:r=>W(r.x[3])}, {h:"청산", v:r=>`${esc(r.x[5])}${r.x[4]?` ${r.x[4].slice(0,2)}:${r.x[4].slice(2)}`:""}`},
+    {h:"수익", v:r=>`${PP(r.x[6])}%`, c:r=>ud(r.x[6])}], todayRows):`<p class="note">${last?ds(last):"최근 거래일"}: 신호 종목 없음.</p>`;
+  const all=rows.flatMap(r=>(r.list||[]).map(x=>({id:r.id,x}))).sort((a,b)=>b.x[0].localeCompare(a.x[0])||a.id.localeCompare(b.id)).slice(0,80);
+  const logTbl=all.length?rtable([
+    {h:"날짜", v:r=>md(r.x[0])}, {h:"가설", v:r=>esc(r.id)}, {h:"종목", l:1, v:r=>esc(r.x[2])},
+    {h:"청산", v:r=>`${esc(r.x[5])}${r.x[4]?` ${r.x[4].slice(0,2)}:${r.x[4].slice(2)}`:""}`}, {h:"수익", v:r=>`${PP(r.x[6])}%`, c:r=>ud(r.x[6])}], all):"";
+  return sec(`실시간 가상 단타 기록 <span class="muted h2s">${days.length}거래일</span>`, head+tbl+(curve?`<div class="card">${curve}</div>`:""),
+           "행을 누르면 승률·조건·청산 규칙이 펼쳐집니다. '과거 시험 평균'은 2025-12~2026-09 1분봉으로 같은 규칙을 돌린 값입니다.")
+    + sec(`${last?ds(last):""} 가상 매매`, todayTbl)
+    + (logTbl?sec("최근 가상 매매 기록", logTbl):"");
+}
 function dantaTab(){
   const B=D.lab_board;
   const rule=`<div class="card flow"><b>목표</b> 프리장(NXT 08:00~08:49)과 개장 후 10분(09:00~09:09)을 보고 <b>09:10에 종목을 추려 당일 안에 매매를 끝낸다</b>(다음 날로 넘기지 않음).<br>
@@ -1173,11 +1214,11 @@ function dantaTab(){
     <b>비교 기준</b> 같은 날 후보 풀 전체(장 시작 때 아는 정보로 고른 하루 약 165종목)를 같은 방식으로 산 평균.<br>
     <b>기간</b> 1분봉은 키움이 약 1년만 보관 → 개발 2025-12~2026-06 · 검증 2026-07~09 · 봉인 2026-10~(가설마다 한 번). 표본 개발 100건·검증 30건 이상.<br>
     <b>직접 정하는 조건</b> 시총·전일 대비·갭·거래대금 같은 수치로 조건을 주시면 결과를 보기 전에 'U 가설'로 등록해 같은 관문으로 판정합니다.</div>`;
-  if(!B||!B.hyps) return sec("단타 (당일 매매)", rule);
+  if(!B||!B.hyps) return dtLiveSec() + sec("단타 (당일 매매)", rule);
   const L=B.labels||{}, rows=B.hyps.filter(isDanta).sort((a,b)=>ST_ORDER.indexOf(a.status)-ST_ORDER.indexOf(b.status)||a.id.localeCompare(b.id));
   const wait=rows.length&&rows.every(x=>x.status==="data_wait");
   const st=wait?`<p class="note">⏳ 1분봉(D8) 수집 대기 — 서버가 2008~ 일봉·신용잔고 다음 차례로 받습니다(12/15~16 예상). 들어오면 다음 16:10 분석부터 자동 채점됩니다.</p>`:"";
-  return sec(`단타 (당일 매매) <span class="muted h2s">가설 ${rows.length}개</span>`, rule)
+  return dtLiveSec() + sec(`단타 (당일 매매) <span class="muted h2s">가설 ${rows.length}개</span>`, rule)
     + sec("단타 가설", (rows.length?hypTable(B,rows):emptyCard("아직 등록된 단타 가설이 없습니다.",""))+st,
       "행을 누르면 조건·판정 이유·관문 상세가 펼쳐집니다. 통과하면 봉인 시험 → 실시간 가상 20거래일 → 실전 대기 순서는 다른 가설과 같습니다.");
 }
